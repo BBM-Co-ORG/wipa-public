@@ -39,7 +39,10 @@ struct QuickGuideView: View {
                 }
                 Spacer()
                 Button {
-                    if let url = URL(string: "https://github.com/BBM-Co-ORG/wipa-public/blob/main/docs/USER_GUIDE.md") {
+                    let guideURL = L10n.isEnglish
+                        ? "https://github.com/BBM-Co-ORG/wipa-public/blob/main/docs/USER_GUIDE.md"
+                        : "https://github.com/BBM-Co-ORG/wipa-public/blob/main/docs/USER_GUIDE.th.md"
+                    if let url = URL(string: guideURL) {
                         NSWorkspace.shared.open(url)
                     }
                 } label: {

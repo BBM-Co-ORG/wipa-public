@@ -1,168 +1,170 @@
-# Wipa (วิภา) — คู่มือการใช้งานฉบับสมบูรณ์ / User Guide
+🌐 **English** | [ภาษาไทย](USER_GUIDE.th.md)
 
-**Wipa (วิภา)** คือแอป Native macOS ด้าน **Voice Intelligence** ที่รวม 3 เวิร์กโฟลว์หลักไว้ในแอปเดียว พร้อมรองรับภาษาไทย-อังกฤษแบบเนทีฟ สลับภาษาอินเทอร์เฟซได้ทั้ง **ภาษาไทย / English** และรันโมเดลเสียงแบบ Local ออฟไลน์ได้
+# Wipa — Complete User Guide (English)
 
----
-
-## สารบัญ / Table of Contents
-1. [การติดตั้งและสิทธิ์ระบบ macOS (Setup & Permissions)](#1-การติดตั้งและสิทธิ์ระบบ-macos-setup--permissions)
-2. [พิมพ์เสียงทันที (Quick Dictate)](#2-พิมพ์เสียงทันที-quick-dictate)
-3. [บันทึก & สรุปการประชุมไร้บอท (Voice Notes & Meetings)](#3-บันทึก--สรุปการประชุมไร้บอท-voice-notes--meetings)
-4. [ผู้ช่วยวิภา (Wipa Assistant)](#4-ผู้ช่วยวิภา-wipa-assistant)
-5. [การตั้งค่าโมเดลภายนอก (OpenThai ASR / Speaker Diarization / Slide OCR)](#5-การตั้งค่าโมเดลภายนอก-openthai-asr--speaker-diarization--slide-ocr)
-6. [รวมคีย์ลัดทั้งหมด (Keyboard Shortcuts)](#6-รวมคีย์ลัดทั้งหมด-keyboard-shortcuts)
-7. [การแก้ปัญหาเบื้องต้น (Troubleshooting)](#7-การแก้ปัญหาเบื้องต้น-troubleshooting)
+**Wipa** is a native macOS **Voice Intelligence** application unifying Quick Dictate, Bot-Free Meeting Intelligence, and a macOS Voice Assistant — built for mixed Thai-English workflows with live **English / Thai** UI switching and optional offline AI models.
 
 ---
 
-## 1. การติดตั้งและสิทธิ์ระบบ macOS (Setup & Permissions)
+## Table of Contents
+1. [Installation & macOS Permissions](#1-installation--macos-permissions)
+2. [Quick Dictate](#2-quick-dictate)
+3. [Bot-Free Voice Notes & Meetings](#3-bot-free-voice-notes--meetings)
+4. [Wipa Assistant](#4-wipa-assistant)
+5. [External Local AI Models (OpenThai ASR, Diarization & Slide OCR)](#5-external-local-ai-models-openthai-asr-diarization--slide-ocr)
+6. [Keyboard Shortcuts Reference](#6-keyboard-shortcuts-reference)
+7. [Troubleshooting](#7-troubleshooting)
 
-### สร้างและเปิดแอป (macOS 14+)
+---
+
+## 1. Installation & macOS Permissions
+
+### Build & Launch (macOS 14+)
 ```bash
 ./scripts/build-app.sh
 open build/Wipa.app
 ```
 
-### สิทธิ์ระบบ macOS ที่แนะนำให้เปิด (Settings `⌘,` > Permissions)
-| สิทธิ์ (Permission) | ใช้ทำอะไร |
+### Recommended macOS Permissions (`Settings ⌘,` > Permissions)
+| Permission | Purpose |
 |---|---|
-| **Microphone** | พิมพ์เสียง, อัดเสียงประชุม และสั่งงานผู้ช่วยด้วยเสียง |
-| **Accessibility** | Auto-Paste (`⌘V`), คืนค่า Clipboard เดิม, อ่านบริบทแอป (Smart Tone), สั่งแก้ข้อความที่คลุม (Voice Edit) และปุ่ม Hold-to-Talk |
-| **Screen & System Audio Recording** | อัดเสียงในเครื่องแบบไร้บอท (`ScreenCaptureKit`) และเก็บภาพสไลด์ |
-| **Apple Speech Recognition** | ถอดเสียงแบบออฟไลน์ในโหมด On-Device |
+| **Microphone** | Quick Dictate, meeting recording, and voice commands |
+| **Accessibility** | Auto-Paste (`⌘V`), clipboard preservation, App-Aware Smart Tone, Voice Edit Selection, and Hold-to-Talk |
+| **Screen & System Audio Recording** | Bot-free system audio capture (`ScreenCaptureKit`) and slide screenshots |
+| **Apple Speech Recognition** | Offline transcription in On-Device mode |
 
-### สลับภาษาแอปและเมนู (Thai / English)
-- เปลี่ยนได้ทันทีที่ **ตั้งค่า (`⌘,`) > ภาษาของแอปและเมนู** หรือเมนูบน **`View / มุมมอง > Language / ภาษา`**
-- เลือกได้ 3 โหมด: **ตามระบบ macOS (System Default)**, **ภาษาไทย**, และ **English**
-- หากสลับคนละภาษากับตอนเปิดแอป สามารถกดปุ่ม **รีสตาร์ทตอนนี้ (Restart Now)** เพื่อให้เมนูระบบ macOS (`Edit / Window / About`) เปลี่ยนครบ 100%
+### Switching App & Menu Language (English / Thai)
+- Change language live in **Settings (`⌘,`) > App & Menu Language** or via the top Menu Bar **`View > Language`**.
+- Supports **System Default**, **English**, and **ภาษาไทย (Thai)**.
+- If you switch to a different language than the one macOS launched with, click **Restart Now** in Settings so all native macOS system submenus (`Edit / Window / About`) switch 100%.
 
 ---
 
-## 2. พิมพ์เสียงทันที (Quick Dictate)
+## 2. Quick Dictate
 
-### วิธีเริ่มพูด (เลือกใช้ได้ทั้ง 2 แบบพร้อมกัน)
-1. **Hold-to-Talk (กดค้างพูด — แนะนำ):**
-   - กดปุ่ม **`⌥ Option ขวา` ค้างไว้** แล้วพูดได้เลย -> **ปล่อยมือปุ๊บ เกลาคำและวางลงแอปทันที**
-   - **แฮนด์ฟรี (Double-Tap Lock):** แตะ **`⌥ ขวา` 2 ทีติดกัน** เพื่อล็อกไมค์ไว้พูดยาวๆ แล้วแตะอีกครั้งเมื่อพูดจบ
-   - เปลี่ยนปุ่ม Hold-to-Talk เป็น `Fn / Globe`, `⌘ ขวา`, หรือ `⌃ ขวา` ได้ในหน้า **ตั้งค่า (`⌘,`)**
-2. **Toggle Hotkey (กดสลับเปิด-ปิด):**
-   - กด **`⌥D`** เพื่อเริ่มฟัง และกด **`⌥D`** อีกครั้งเพื่อหยุดและวางข้อความ
-3. **ยกเลิกทันที:** กด **`Esc`** หรือคลิกปุ่ม **`✕`** บนแถบลอย HUD เพื่อยกเลิกโดยไม่วางข้อความ
+### Two Ways to Trigger (Both Active Simultaneously)
+1. **Hold-to-Talk (Recommended):**
+   - Press and hold **Right `⌥ Option`**, speak naturally, and **release to polish & paste immediately**.
+   - **Hands-Free Lock (Double-Tap):** Double-tap **Right `⌥`** to lock recording for longer thoughts; tap once again to finish and paste.
+   - Change the Hold-to-Talk key to `Fn / Globe`, Right `⌘`, or Right `⌃` in **Settings (`⌘,`)**.
+2. **Toggle Hotkey:**
+   - Press **`⌥D`** to start listening and press **`⌥D`** again to finish and paste.
+3. **Instant Cancel:** Press **`Esc`** (or click **`✕`** on the Floating HUD) to discard without pasting.
 
-### ความสามารถเด่นใน Quick Dictate
-- **App-Aware Smart Tone + AI Prompt Mode:**
-  - เมื่อเลือกสไตล์ **`อัตโนมัติตามแอป (Smart Tone)`** วิภาจะตรวจแอปที่กำลังพิมพ์และปรับโทนอัตโนมัติ:
-    - **LINE / Slack / Discord / WhatsApp** -> แชทสั้นๆ สบายๆ (`Casual`)
-    - **Mail / Gmail / Outlook / Docs** -> ทางการ (`Formal`)
-    - **VS Code / Xcode / Terminal** -> คงชื่อตัวแปร ไฟล์ พาธ และโค้ด (`Technical`)
-    - **ChatGPT / Claude / Antigravity / Cursor / Gemini** -> จัดโครงสร้าง Prompt คมชัด (`AI Prompt`)
-- **Thai/English Backtrack & Self-Correction:** พูดเปลี่ยนใจกลางประโยคได้ตามธรรมชาติ เช่น *"เจอกันบ่ายสอง เอ้ย ไม่เอา เปลี่ยนเป็นบ่ายสามครึ่ง"* ระบบจะตัดส่วนที่ยกเลิกออกให้เอง
-- **Voice Edit Selection (สั่งแก้ข้อความที่คลุม):** คลุมข้อความเดิมในแอปใดก็ได้ แล้วกดพูดคำสั่ง เช่น *"แปลเป็นภาษาอังกฤษแบบสุภาพ"* หรือ *"สรุปเป็น 3 ข้อ"* -> วางทับข้อความเดิมทันที
-- **Voice Auto-Submit (`"ส่งเลย"` / `"send it"`):** พูดปิดท้ายว่า *"ส่งเลย"*, *"กดส่งเลย"*, หรือ *"send it"* ในแชท AI เพื่อวางข้อความและกด `Enter` ส่งให้อัตโนมัติ (เปิด/ปิดได้ในหน้า `พิมพ์เสียง`)
-- **Fast Polish Mode (`เร็วสุด ⚡`):** ประโยคสั้นที่ไม่มีคำเปลี่ยนใจจะเกลาและวางลงช่องทันทีใน **< 0.1 วินาที** ส่วนประโยคยาวจะส่งรุ่นเร็วช่วยเกลา
-- **Preserve Clipboard:** คืนค่า Clipboard เดิมของผู้ใช้หลัง Auto-Paste เสร็จอัตโนมัติ ไม่ทับของที่ก๊อปไว้ก่อนหน้า
+### Pro Dictation Capabilities
+- **App-Aware Smart Tone & AI Prompt Mode:**
+  - Set style to **`Auto by App (Smart Tone)`** so Wipa detects your active app, window title, and nearby text:
+    - **LINE / Slack / Discord / WhatsApp** → concise Casual chat tone
+    - **Mail / Gmail / Outlook / Docs** → structured Formal prose
+    - **VS Code / Xcode / Terminal** → Technical tone preserving identifiers, flags, and file paths
+    - **ChatGPT / Claude / Antigravity / Cursor / Gemini** → crisp structured **AI Prompt** format
+- **Mid-Sentence Backtrack & Self-Correction:** Speak naturally and change your mind mid-sentence (*"meet at 2 PM, wait actually make that 3:30"*) — Wipa outputs only your final intent.
+- **Voice Edit Selection (Command Mode):** Highlight existing text in any app and trigger dictation to speak an edit command (e.g., *"make this more polite"*, *"translate to Thai"*, *"turn into 3 bullets"*) — Wipa replaces the selection in place.
+- **Voice Auto-Submit (`"send it"` / `"ส่งเลย"`):** End a spoken message with *"send it"*, *"submit now"*, or *"ส่งเลย"* to strip the cue, paste the message, and press `Enter` automatically (toggleable in Quick Dictate).
+- **Fast Polish Mode (`Fast ⚡`):** Short clean utterances polish locally in **`< 0.1s`**, while longer or complex sentences use fast model routing.
+- **Preserve Clipboard:** Automatically snapshots and restores your previous clipboard contents after Auto-Paste (`⌘V`).
 - **Personal Dictionary & Voice Snippets (`⌘4`):**
-  - เพิ่มศัพท์เฉพาะ/ชื่อคนเพื่อให้สะกดตรงใจทุกครั้ง
-  - เพิ่ม **Voice Snippets** หลายบรรทัดพร้อมตัวแปร `{{date}}`, `{{time}}`, `{{weekday}}`, `{{iso_date}}` — พูดคีย์เวิร์ดตรงตัวแล้วขยายทันทีใน `< 0.05 วินาที`
+  - Teach Wipa custom names, acronyms, and project terminology.
+  - Create multi-line **Voice Snippets** with dynamic variables (`{{date}}`, `{{time}}`, `{{weekday}}`, `{{iso_date}}`). Exact trigger phrases expand instantaneously in `< 0.05s`.
 
 ---
 
-## 3. บันทึก & สรุปการประชุมไร้บอท (Voice Notes & Meetings)
+## 3. Bot-Free Voice Notes & Meetings
 
-### 3 โหมดแหล่งเสียง (ไร้บอท 100%)
-| โหมด | เหมาะกับ |
+### 3 Bot-Free Audio Sources
+| Mode | Best For |
 |---|---|
-| **ไมค์+ในเครื่อง (Mic + System)** | ประชุมออนไลน์ Zoom / Google Meet / Teams / Slack Huddle (ใช้ได้แม้ใส่หูฟัง) |
-| **ในเครื่อง (System Only)** | อัดเสียงบรรยาย คลิป YouTube พอดแคสต์ หรือเสียงระบบล้วนๆ โดยไม่ติดเสียงรบกวนจากไมค์ |
-| **ไมค์ (Mic Only)** | ประชุมในห้องจริงหรืออัดเสียงบรรยายหน้าเครื่อง |
+| **Mic + System** | Online meetings (Zoom, Google Meet, Teams, Slack Huddle) — works even with headphones, zero bots joining the call |
+| **System Only** | Lectures, YouTube videos, podcasts, or clean system audio without microphone room noise |
+| **Mic Only** | In-person meetings or voice memos |
 
-### แถบลอยขณะอัดประชุม (Floating Meeting Mini-Bar)
-- เมื่อกดเริ่มอัด (หรือกด **`⌘⇧R`**) หน้าต่าง Wipa ใหญ่จะย่อหลบอัตโนมัติ เหลือแถบลอย Liquid Glass ด้านบนจอที่ลากย้ายมุมไหนก็ได้:
-  - **`⏸ / ▶`** พัก / อัดต่อ
-  - **`★`** ปักหมุดไฮไลต์ (`⌘⇧H`)
-  - **`📷 เก็บสไลด์ ▾`** เก็บภาพสไลด์พร้อม Timestamp (`⌥S`)
-  - **`✕`** ยกเลิกการอัด (ถามยืนยันก่อนลบทิ้ง)
-  - **`■ หยุด`** หยุดอัดและเริ่มถอดเทป + สรุปทันที
-  - **`⤢ / ⤡`** สลับเปิด/ซ่อนหน้าต่าง Wipa หลัก
+### Floating Meeting Mini-Bar
+- When recording starts (or press **`⌘⇧R`**), the main Wipa window auto-collapses into a compact draggable Liquid Glass bar at the top of the screen:
+  - **`⏸ / ▶`** Pause / Resume
+  - **`★`** Bookmark Highlight (`⌘⇧H`)
+  - **`📷 Slide ▾`** Capture Slide (`⌥S`) + Mode/Window picker
+  - **`✕`** Cancel & discard recording (always asks confirmation first)
+  - **`■ Stop`** Stop recording, restore main window, and generate summary
+  - **`⤢ / ⤡`** Toggle show/hide main Wipa window
 
-### เก็บสไลด์ 3 โหมด + Slide OCR อัตโนมัติ
-- กด **`⌥S`** จากแอปใดก็ได้ (หรือกดลูกศร `▾` ข้างปุ่ม `เก็บสไลด์`):
-  1. **ทั้งหน้าจอ (ซ่อน Wipa อัตโนมัติ)** — 1 คลิกเร็วสุด
-  2. **เฉพาะหน้าต่างที่เลือก** — เลือกหน้าต่างเช่น Chrome / Zoom / Keynote
-  3. **ลากครอบกรอบสไลด์** — ลากครอบเฉพาะส่วนสไลด์ที่ต้องการ (ปิดเสียงชัตเตอร์ กด `Esc` ยกเลิกได้)
-- ทุกครั้งที่เก็บจะเด้ง **ภาพพรีวิวขนาดย่อ** ใต้แถบลอยทันที (คลิกดูภาพใหญ่หรือกดลบทิ้งได้)
-- หลังจบประชุม (หรือกดปุ่ม **`อ่านข้อความสไลด์ (OCR)`** ในแท็บ **สไลด์**) ระบบจะอ่านข้อความ ตัวเลข และตารางบนสไลด์ด้วย **OpenThai OCR / Typhoon OCR** หรือ **Apple Vision On-Device** แล้วส่งเข้า **สรุปประชุม**, **ช่องค้นหา**, และ **`Ask Wipa`** ให้อัตโนมัติ
+### 3-Mode Slide Capture & Pluggable Slide OCR
+- Press **`⌥S`** from any app (or click the arrow next to `Slide`):
+  1. **Full Screen (Hide Wipa)** — instant 1-click capture with Wipa's windows hidden automatically
+  2. **Selected Window** — target a specific app window (e.g., Chrome, Zoom, Keynote)
+  3. **Drag to Crop Region** — interactive crosshair selection (muted shutter sound, `Esc` to cancel)
+- Each capture pops a **Live Thumbnail Preview Toast** right beneath the mini-bar with quick Preview and Undo/Delete buttons.
+- Captured slides are automatically OCR'd (or re-processed anytime via **Slide OCR** in the Slides tab) using **OpenThai OCR / Typhoon OCR** or offline **Apple Vision On-Device**, feeding slide text and numbers into the meeting summary, search bar, and **Ask Wipa**.
 
-### หลังจบประชุม
-- **Local Speaker Diarization:** แยกผู้พูด `Speaker 1, 2, 3...` จากโทนเสียงจริงออฟไลน์ (Pyannote 3.0 + TitaNet)
-- **Speaker Rename 1 คลิก:** คลิกที่ป้ายชื่อ `Speaker 1 ✎` เพื่อตั้งชื่อจริง -> อัปเดตให้ทั้งคำถอดเสียงและผลสรุปทั้งหมด
-- **Click-to-Seek Audio:** คลิกปุ่มเวลา **`▶ 00:45`** บนบรรทัดถอดเทปหรือบนการ์ดสไลด์ เพื่อกระโดดไฟล์เสียงไปฟังวินาทีนั้นทันที
-- **ส่งออก 1 คลิก (`ส่งออก ▾` หรือ `⌘⇧E`):**
-  - คัดลอกสรุปพร้อมส่งลง **LINE / Slack**
-  - คัดลอกหรือบันทึกเป็นไฟล์ **Markdown (`.md` + คัดลอกรูปสไลด์เข้าโฟลเดอร์ `assets/`)** ลง `~/Documents/WipaNotes`
-  - **สร้างร่างอีเมล Follow-up** ใน Apple Mail พร้อมแนบสไลด์อัตโนมัติ
-  - ส่ง Action Items ทั้งชุดไปที่ **ผู้ช่วยวิภา (Task Board)** ได้ในคลิกเดียว
-
----
-
-## 4. ผู้ช่วยวิภา (Wipa Assistant)
-
-กด **`⌥A`** จากทุกแอป หรือเปิดแท็บ **ผู้ช่วยวิภา (`⌘3`)** เพื่อสั่งงานด้วยเสียงหรือข้อความ:
-- สร้างรายการงาน (Wipa Task Board)
-- เพิ่มเตือนความจำใน **Apple Reminders**
-- สร้างนัดหมายใน **Apple Calendar**
-- สร้างร่างอีเมลใน **Apple Mail**
-- บันทึกไฟล์โน้ต Markdown ลง `~/Documents/WipaNotes`
-- รัน **macOS Shortcuts** หรือยิง **Webhook** (n8n / Make / Backend Server)
+### Post-Meeting Intelligence
+- **Offline Voiceprint Speaker Diarization:** Separates `Speaker 1, 2, 3...` locally using Pyannote 3.0 + TitaNet.
+- **1-Click Speaker Rename:** Click any speaker badge (`Speaker 1 ✎`) to rename across the entire transcript and summary at once.
+- **Click-to-Seek Audio:** Click any **`▶ 00:45`** timestamp badge in the transcript or on a slide card to jump playback directly to that moment.
+- **1-Click Export (`Export ▾` or `⌘⇧E`):**
+  - Copy clean summary for **LINE / Slack**
+  - Copy or export full **Markdown** (`.md` + slide PNGs copied into `assets/`) to `~/Documents/WipaNotes`
+  - **Draft Follow-Up Email** in Apple Mail with summary, action items, and slide attachments
+  - Batch-send all Action Items to **Wipa Assistant** in one click
 
 ---
 
-## 5. การตั้งค่าโมเดลภายนอก (OpenThai ASR / Speaker Diarization / Slide OCR)
+## 4. Wipa Assistant
 
-ไฟล์โมเดลทั้งหมดเก็บแยกไว้นอก `Wipa.app` ที่ `~/Library/Application Support/Wipa/Models/` เพื่อให้ตัวแอปเบาและจัดการง่าย
+Press **`⌥A`** globally or open **Wipa Assistant (`⌘3`)** to run macOS actions by voice or text:
+- Create tasks on the Wipa Task Board
+- Add **Apple Reminders**
+- Schedule **Apple Calendar** events
+- Draft emails in **Apple Mail**
+- Save Markdown notes to `~/Documents/WipaNotes`
+- Run **macOS Shortcuts** or call **Webhooks** (n8n, Make, or custom APIs)
 
-### 5.1 OpenThai 2.0 ASR Streaming + Local Speaker Diarization
+---
+
+## 5. External Local AI Models (OpenThai ASR, Diarization & Slide OCR)
+
+All model weights live externally in `~/Library/Application Support/Wipa/Models/` to keep `Wipa.app` small and easy to update.
+
+### 5.1 OpenThai 2.0 Streaming ASR + Offline Speaker Diarization
 ```bash
 ./scripts/setup-openthai-asr.sh
 ./scripts/run-openthai-asr.sh
 ```
-- ตรวจสอบสถานะได้ที่ `http://127.0.0.1:18081/health` (จะรายงาน `"ready": true` และ `"diarization_ready": true`)
-- รองรับทั้ง Real-time WebSocket `/v1/live`, Batch `/v1/transcribe`, และ Voiceprint Diarization `/v1/transcribe_diarized`
+- Verify health at `http://127.0.0.1:18081/health` (`"ready": true`, `"diarization_ready": true`).
+- Provides live WebSocket `/v1/live`, batch `/v1/transcribe`, and diarized `/v1/transcribe_diarized`.
 
-### 5.2 OpenThai OCR / Typhoon OCR สำหรับอ่านสไลด์
-ไปที่ **ตั้งค่า (`⌘,`) > เครื่องยนต์อ่านข้อความบนสไลด์ (Slide OCR)**:
-- **โหมดอัตโนมัติ (แนะนำ):** ใช้ OpenThai OCR / Typhoon OCR ถ้าเซิร์ฟเวอร์เปิดอยู่ และสลับไป **Apple Vision On-Device** อัตโนมัติทันทีเมื่อไม่ได้เปิดเซิร์ฟเวอร์
-- โมเดลที่รองรับผ่าน Ollama / `llama-server` / vLLM (OpenAI-Compatible Vision API):
+### 5.2 Slide OCR (OpenThai OCR / Typhoon OCR / Apple Vision)
+Configure in **Settings (`⌘,`) > Slide OCR Engine**:
+- **Auto (Recommended):** Uses OpenThai OCR / Typhoon OCR when your local Ollama / `llama-server` / vLLM endpoint is running, and seamlessly falls back to **Apple Vision On-Device** when offline.
+- Compatible OpenAI-style Vision OCR models:
   - `iapp/openthai2.0-ocr-markdown` / `iapp/openthai2.1-ocr-markdown`
   - `scb10x/typhoon-ocr-7b` / `typhoon-ai/typhoon-ocr1.5-2b`
 
 ---
 
-## 6. รวมคีย์ลัดทั้งหมด (Keyboard Shortcuts)
+## 6. Keyboard Shortcuts Reference
 
-| คีย์ลัด | การทำงาน |
+| Shortcut | Action |
 |---|---|
-| **`⌥ ขวา` (กดค้าง)** | Hold-to-Talk: กดค้างพูด ปล่อยเพื่อเกลาและวางทันที |
-| **`⌥ ขวา` (แตะ 2 ที)** | Hands-Free Lock: ล็อกไมค์พูดยาว แตะอีกครั้งเพื่อวาง |
-| **`⌥D`** | สลับเปิด/ปิด พิมพ์เสียง (หรือสั่งแก้ข้อความที่คลุมอยู่) |
-| **`⌥A`** | พูดสั่งงานผู้ช่วยวิภา (Wipa Assistant) |
-| **`⌥S`** | เก็บภาพสไลด์ระหว่างอัดประชุม (ใช้ได้จากทุกแอป) |
-| **`Esc`** | ยกเลิกการอัดพิมพ์เสียง / คำสั่งเสียงที่กำลังฟัง |
-| **`⌘1` – `⌘5`** | สลับหน้า: พิมพ์เสียง / บันทึกประชุม / ผู้ช่วยวิภา / คำศัพท์ / ตั้งค่า |
-| **`⌘,`** | เปิดหน้าตั้งค่า (Settings) |
-| **`⌘⇧R`** | เริ่มอัดประชุม (ไมค์ + ในเครื่อง) |
-| **`⌘⇧H`** | ปักหมุดไฮไลต์ระหว่างอัดประชุม |
-| **`⌘I`** | นำเข้าไฟล์เสียงประชุม |
-| **`⌘⇧E`** | ส่งออกสรุปประชุมเป็น Markdown + สไลด์ |
-| **`⌘?`** | เปิดคู่มือการใช้งานและคีย์ลัดในแอป |
+| **Right `⌥` (Hold)** | Hold-to-Talk: hold to speak, release to polish & paste |
+| **Right `⌥` (Double-Tap)** | Hands-Free Lock: tap twice to lock, tap once to paste |
+| **`⌥D`** | Toggle Quick Dictate (or Voice Edit if text is selected) |
+| **`⌥A`** | Trigger Wipa Assistant voice command |
+| **`⌥S`** | Capture slide snapshot during active meeting (works globally) |
+| **`Esc`** | Cancel active dictation or voice command without pasting |
+| **`⌘1` – `⌘5`** | Switch tabs: Dictate / Meetings / Assistant / Dictionary / Settings |
+| **`⌘,`** | Open Settings |
+| **`⌘⇧R`** | Start Meeting Recording (Mic + System Audio) |
+| **`⌘⇧H`** | Add highlight bookmark while recording |
+| **`⌘I`** | Import meeting audio file |
+| **`⌘⇧E`** | Export current meeting summary to Markdown + slides |
+| **`⌘?`** | Open in-app Quick Guide & Shortcuts |
 
 ---
 
-## 7. การแก้ปัญหาเบื้องต้น (Troubleshooting)
+## 7. Troubleshooting
 
-1. **Auto-Paste (`⌘V`) หรือ Hold-to-Talk ไม่ทำงานหลังบิลด์แอปใหม่:**
-   - การบิลด์แบบ Ad-hoc ทำให้ลายเซ็น (CDHash) ของแอปเปลี่ยน ให้เข้าไปที่ **System Settings > Privacy & Security > Accessibility** กด **`-`** ลบรายการ `Wipa` เก่าออก แล้วกด **`+`** เพิ่ม `build/Wipa.app` ใหม่
-2. **อัดเสียงในเครื่องหรือเก็บสไลด์ไม่ได้:**
-   - เปิดสิทธิ์ให้ `Wipa` ใน **System Settings > Privacy & Security > Screen & System Audio Recording** แล้วเปิดแอปใหม่
-3. **ดู Diagnostic Log เพื่อตรวจสอบปัญหา:**
-   - เปิดจากเมนู **`Help / วิธีใช้ > Open Diagnostic Log (wipa.log)`** หรือในหน้า **ตั้งค่า > Diagnostic Log** (`~/Library/Logs/Wipa/wipa.log`)
+1. **Auto-Paste (`⌘V`) or Hold-to-Talk stops working after rebuilding `Wipa.app`:**
+   - Ad-hoc builds change the app's code signature hash. Open **System Settings > Privacy & Security > Accessibility**, remove (`-`) the old `Wipa` entry, and add (`+`) the newly built `build/Wipa.app`.
+2. **System audio or slide capture fails:**
+   - Grant permission to `Wipa` in **System Settings > Privacy & Security > Screen & System Audio Recording** and relaunch Wipa.
+3. **Inspecting Diagnostic Logs:**
+   - Open **`Help > Open Diagnostic Log (wipa.log)`** or check `~/Library/Logs/Wipa/wipa.log` in Settings.

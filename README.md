@@ -1,60 +1,64 @@
+🌐 **English** | [ภาษาไทย](README.th.md)
+
 # Wipa (วิภา) — Voice Intelligence for macOS
 
-**Wipa (วิภา)** เป็นแอป Native macOS (Swift + SwiftUI) ที่ออกแบบในสไตล์ **Quiet Luminance & Liquid Glass** รวม 3 เวิร์กโฟลว์ด้านเสียงและผู้ช่วยอัจฉริยะไว้ในแอปเดียว รองรับภาษา **ไทย / English** เต็มรูปแบบทั้งหน้าจอแอปและเมนู macOS
+**Wipa** is a native macOS app (Swift + SwiftUI) crafted with a **Quiet Luminance & Liquid Glass** aesthetic that unifies three voice-driven workflows in one lightweight app — with native Thai-English intelligence, live **English / Thai** UI switching, and optional offline local AI models.
 
-📖 **[อ่านคู่มือการใช้งานฉบับสมบูรณ์ (User Guide)](docs/USER_GUIDE.md)**
-
----
-
-## ความสามารถหลัก (v0.3.0)
-
-### 1. พิมพ์เสียงทันที (Quick Dictate — `⌥ ขวา` กดค้าง / `⌥D`)
-- **Hold-to-Talk & Hands-Free Lock:** กด `⌥ ขวา` (หรือ `Fn` / `⌘ ขวา` / `⌃ ขวา`) ค้างไว้แล้วพูด ปล่อยมือปุ๊บวางข้อความทันที หรือแตะ 2 ทีเพื่อล็อกโหมดแฮนด์ฟรี และกด `Esc` ยกเลิกได้ตลอดเวลา
-- **App-Aware Smart Tone & AI Prompt Mode:** อ่านแอปที่เปิดอยู่ + ชื่อหน้าต่าง + ข้อความรอบเคอร์เซอร์เพื่อปรับโทนอัตโนมัติ (แชท LINE/Slack, อีเมล Mail/Docs, โค้ด VS Code/Terminal และจัดโครงสร้าง Prompt สำหรับ ChatGPT/Claude/Antigravity/Cursor)
-- **Voice Edit Selection:** คลุมข้อความเดิมในแอปไหนก็ได้แล้วพูดคำสั่งแก้ (เช่น แปลภาษา, ปรับให้สุภาพ, สรุปสั้นลง) -> วางทับให้ตรงนั้นทันที
-- **Fast Polish Mode (`เร็วสุด ⚡`) + Backtrack ไทย-อังกฤษ:** ตัดคำฟุ่มเฟือยและท่อนที่พูดเปลี่ยนใจกลางประโยค วางข้อความสั้นใน `< 0.1 วิ` พร้อม **คืนค่า Clipboard เดิม** หลัง Auto-Paste และมีเสียงสัญญาณเบาๆ (Earcon)
-- **Voice Snippets & Voice Auto-Submit:** พูดคีย์เวิร์ดเพื่อแทรกข้อความหลายบรรทัดพร้อมตัวแปร `{{date}}`, `{{time}}`, `{{weekday}}` และพูด *"ส่งเลย"* / *"send it"* ท้ายประโยคเพื่อกด Enter ส่งเข้าแชทอัตโนมัติ
-
-### 2. บันทึก & สรุปการประชุมไร้บอท (Voice Notes & Meetings — `⌘⇧R`)
-- **อัดเสียงไร้บอท 3 โหมด:** `ไมค์+ในเครื่อง`, `ในเครื่อง` (System Audio ผ่าน `ScreenCaptureKit`), และ `ไมค์` (ใช้ได้แม้ใส่หูฟัง)
-- **Floating Meeting Mini-Bar:** ย่อหน้าต่างใหญ่หลบอัตโนมัติเหลือแถบลอย Liquid Glass พร้อมปุ่มย่อ/ขยาย Toggle, พัก/ต่อ, ไฮไลต์ (`⌘⇧H`), ยกเลิกพร้อมยืนยัน และหยุดสรุป
-- **เก็บสไลด์ 3 โหมด (`⌥S`) + Slide OCR:** เลือกเก็บ **ทั้งหน้าจอ (ซ่อน Wipa)**, **เฉพาะหน้าต่างที่เลือก**, หรือ **ลากครอบกรอบสไลด์** พร้อมพรีวิวภาพจริงเด้งยืนยันทันที และอ่านข้อความบนสไลด์ด้วย **OpenThai OCR / Typhoon OCR** หรือ **Apple Vision On-Device** ส่งเข้าสรุป ค้นหา และ `Ask Wipa`
-- **Local Speaker Diarization + Speaker Rename + Click-to-Seek:** แยกผู้พูดจากโทนเสียงจริงออฟไลน์ (Pyannote 3.0 + TitaNet), คลิกเปลี่ยนชื่อผู้พูดครั้งเดียวอัปเดตทั้งเทปและสรุป, คลิกปุ่มเวลาเพื่อกระโดดไฟล์เสียงไปฟังทันที
-- **ส่งออก 1 คลิก (`⌘⇧E`):** คัดลอกสำหรับ LINE/Slack, ส่งออก Markdown พร้อมรูปสไลด์ลง `~/Documents/WipaNotes`, และสร้างร่างอีเมล Follow-up ใน Apple Mail
-
-### 3. ผู้ช่วยวิภา (Wipa Assistant — `⌥A`)
-- สั่งงานด้วยเสียงหรือข้อความให้สร้างรายการงาน, เพิ่ม **Apple Reminders**, สร้างนัดใน **Apple Calendar**, ร่างอีเมลใน **Apple Mail**, บันทึกโน้ต Markdown, รัน **macOS Shortcuts** และส่ง **Webhook** (n8n / Make / Backend)
+📖 **[Read the Complete User Guide (English)](docs/USER_GUIDE.md)** · **[อ่านคู่มือภาษาไทย](docs/USER_GUIDE.th.md)**
 
 ---
 
-## เครื่องยนต์เสียงและ AI ที่รองรับ
-- **ถอดเสียง & แยกผู้พูด (ASR + Diarization):** OpenThai 2.0 ASR Streaming (WebSocket `/v1/live` + Pyannote/TitaNet Diarization `/v1/transcribe_diarized`), Apple Speech On-Device (รองรับไฟล์ยาวอัตโนมัติ), Gemini Multimodal, OpenAI Whisper
-- **อ่านข้อความบนสไลด์ (Slide OCR):** OpenThai OCR (`iapp/openthai2.0-ocr-markdown`, `2.1`), Typhoon OCR (`scb10x/typhoon-ocr-7b`, `1.5-2b`) ผ่าน Ollama/vLLM และ Apple Vision On-Device ออฟไลน์
-- **ประมวลผล/เกลาคำ/สรุป (LLM):** Claude Code CLI (`claude -p`), Codex CLI (`codex exec`), OpenThai 2.0 (Ollama / vLLM), Google Gemini API, OpenAI API และโหมด On-Device ออฟไลน์
+## Key Capabilities (v0.3.1)
+
+### 1. Quick Dictate (`Right ⌥` Hold-to-Talk / `⌥D`)
+- **Hold-to-Talk & Hands-Free Lock:** Hold **Right `⌥`** (configurable to `Fn`, Right `⌘`, or Right `⌃`) to speak and release to polish & paste instantly — or double-tap to lock hands-free recording. Press `Esc` anytime to cancel.
+- **App-Aware Smart Tone & AI Prompt Mode:** Reads the active macOS app, window title, and text near your cursor to automatically adapt tone: Casual for LINE/Slack, Formal for Mail/Docs, Technical for VS Code/Terminal/Xcode, and structured **AI Prompt** formatting for interactive AI chats & coding agents.
+- **Voice Edit Selection:** Highlight text in any app and speak an edit command (e.g., *"translate to polite Thai"*, *"summarize into 3 bullets"*) to replace it in place.
+- **Fast Polish Mode (`Fast ⚡`) & Thai/EN Backtrack:** Strips fillers and mid-sentence self-corrections, pastes short replies in `< 0.1s`, automatically **preserves your previous clipboard**, and plays subtle audio earcons.
+- **Voice Snippets & Voice Auto-Submit:** Expand multi-line templates with dynamic `{{date}}`, `{{time}}`, `{{weekday}}`, and `{{iso_date}}` variables in `< 0.05s`, and say *"send it"* / *"ส่งเลย"* at the end of a prompt to auto-press Enter.
+
+### 2. Bot-Free Voice Notes & Meetings (`⌘⇧R`)
+- **3 Bot-Free Audio Modes:** **Mic + System**, **System Only** (via Apple `ScreenCaptureKit` — works even with headphones), and **Mic Only**.
+- **Floating Meeting Mini-Bar:** Auto-collapses the main window into a draggable Liquid Glass floating bar with expand/collapse toggle, Pause/Resume, Highlight (`⌘⇧H`), Cancel with confirmation, and Stop & Summarize.
+- **3-Mode Slide Capture (`⌥S`) & Pluggable Slide OCR:** Capture **Full Screen (auto-hiding Wipa)**, **Selected Window**, or **Drag-to-Crop Region** with an instant thumbnail toast. Automatically extracts slide text/tables/figures via **OpenThai OCR / Typhoon OCR** (Ollama/vLLM) or offline **Apple Vision On-Device**, feeding slide content into summaries, search, and **Ask Wipa**.
+- **Local Speaker Diarization, 1-Click Rename & Click-to-Seek:** Offline voiceprint diarization (Pyannote 3.0 + TitaNet) separates `Speaker 1, 2, 3...`, 1-click batch speaker rename updates the whole transcript and summary, and clicking any timestamp jumps audio playback immediately.
+- **1-Click Export (`⌘⇧E`):** Copy formatted summaries for LINE/Slack, export Markdown with embedded slide PNG assets to `~/Documents/WipaNotes`, or draft a follow-up email with slide attachments in Apple Mail.
+
+### 3. Wipa Assistant (`⌥A`)
+- Execute local macOS workflows by voice or text: Wipa Task Board, **Apple Reminders**, **Apple Calendar**, **Apple Mail** drafts, Markdown Notes, **macOS Shortcuts**, and **Webhooks** (n8n / Make / custom backends).
 
 ---
 
-## การสร้างและเปิดใช้งาน (macOS 14+)
+## Supported Speech, OCR & AI Engines
+- **Speech-to-Text & Diarization (ASR):** OpenThai 2.0 ASR Streaming (WebSocket `/v1/live` + offline Pyannote/TitaNet `/v1/transcribe_diarized`), Apple Speech On-Device (automatic chunking for long audio), Gemini Multimodal, OpenAI Whisper.
+- **Slide OCR:** OpenThai OCR (`iapp/openthai2.0-ocr-markdown`, `2.1`), Typhoon OCR (`scb10x/typhoon-ocr-7b`, `1.5-2b`) via Ollama / llama.cpp / vLLM, and offline Apple Vision On-Device.
+- **LLM Polishing & Intelligence:** Claude Code CLI (`claude -p`), Codex CLI (`codex exec`), OpenThai 2.0 (Ollama / vLLM), Google Gemini API, OpenAI API, and offline On-Device mode.
+
+---
+
+## Build & Run (macOS 14+)
 
 ```bash
 ./scripts/build-app.sh
 open build/Wipa.app
 ```
 
-### ติดตั้งและรัน OpenThai 2.0 ASR + Local Speaker Diarization (เก็บโมเดลแยกนอกแอป)
+### Optional: Install & Run OpenThai 2.0 ASR + Local Speaker Diarization
+All external model weights are stored outside the repository and outside `Wipa.app` at `~/Library/Application Support/Wipa/Models/`.
 
 ```bash
 ./scripts/setup-openthai-asr.sh
 ./scripts/run-openthai-asr.sh
 ```
 
-> ข้อมูลผู้ใช้ API Key ไฟล์เสียง และไฟล์โมเดลทั้งหมดเก็บแยกนอกโปรเจกต์ที่ `~/Library/Application Support/Wipa/` เพื่อไม่ให้ไฟล์ขนาดใหญ่หรือความลับติดขึ้น Git
+> All user data, API keys, recordings, and downloaded models remain outside the repo in `~/Library/Application Support/Wipa/`.
 
 ---
 
-## เอกสารประกอบ
-- [User Guide & Shortcuts (คู่มือการใช้งานฉบับสมบูรณ์)](docs/USER_GUIDE.md)
-- [Brand Identity & UI Design Guide (Quiet Luminance)](docs/BRAND_GUIDE.md)
+## Documentation
+- **[User Guide & Keyboard Shortcuts (English)](docs/USER_GUIDE.md)**
+- **[คู่มือการใช้งานฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE.th.md)**
+- [Brand Identity & UI Design Guide](docs/BRAND_GUIDE.md)
 - [Platform Capability Matrix](docs/PLATFORM_MATRIX.md)
 - [Product Backlog](docs/BACKLOG.md)
 - [Versioning & Release Policy](docs/RELEASE_POLICY.md)

@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-29
+
+### Added
+- **Separate Bilingual Public Documentation (English + Thai):**
+  - [README.md](README.md) (English) & [README.th.md](README.th.md) (ภาษาไทย) with top language switcher links.
+  - [docs/USER_GUIDE.md](docs/USER_GUIDE.md) (English) & [docs/USER_GUIDE.th.md](docs/USER_GUIDE.th.md) (ภาษาไทย).
+  - Language-aware in-app Help links automatically open the matching English or Thai guide based on the active app language.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

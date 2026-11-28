@@ -228,8 +228,11 @@ struct WipaMenuCommands: Commands {
             }
             .keyboardShortcut("?", modifiers: .command)
 
-            Button(L10n.t("คู่มือฉบับเต็มออนไลน์ (GitHub)", "Full Online User Guide (GitHub)")) {
-                if let url = URL(string: "https://github.com/BBM-Co-ORG/wipa-public/blob/main/docs/USER_GUIDE.md") {
+            Button(L10n.t("คู่มือฉบับเต็มออนไลน์ (ภาษาไทย)", "Full Online User Guide (English)")) {
+                let guideURL = L10n.isEnglish
+                    ? "https://github.com/BBM-Co-ORG/wipa-public/blob/main/docs/USER_GUIDE.md"
+                    : "https://github.com/BBM-Co-ORG/wipa-public/blob/main/docs/USER_GUIDE.th.md"
+                if let url = URL(string: guideURL) {
                     NSWorkspace.shared.open(url)
                 }
             }
