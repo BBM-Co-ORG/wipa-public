@@ -5,6 +5,7 @@ struct MainWindowView: View {
     @ObservedObject var coordinator = WipaCoordinator.shared
     @ObservedObject var recorder = AudioRecorderService.shared
     @ObservedObject var openThai = OpenThaiStreamingService.shared
+    @ObservedObject var systemCapture = SystemMeetingCaptureService.shared
 
     var body: some View {
         ZStack {
@@ -38,11 +39,14 @@ struct MainWindowView: View {
             }
         }
         .frame(minWidth: 980, minHeight: 660)
-        .alert("แจ้งเตือนจาก Wipa • วิภา", isPresented: Binding(
+        .sheet(isPresented: $store.showQuickGuideSheet) {
+            QuickGuideView()
+        }
+        .alert(L10n.t("แจ้งเตือนจาก Wipa • วิภา", "Notice from Wipa"), isPresented: Binding(
             get: { coordinator.errorMessage != nil },
             set: { if !$0 { coordinator.errorMessage = nil } }
         )) {
-            Button("ตกลง", role: .cancel) {
+            Button(L10n.t("ตกลง", "OK"), role: .cancel) {
                 coordinator.errorMessage = nil
             }
         } message: {
@@ -108,14 +112,14 @@ struct MainWindowView: View {
             Spacer()
 
             // Frosted Glass Status Footer Card
-            let active = recorder.isRecording || openThai.isStreaming
+            let active = recorder.isRecording || openThai.isStreaming || systemCapture.isCapturingSystemAudio
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
                     Circle()
                         .fill(active ? WipaTheme.statusRecording : WipaTheme.statusReady)
                         .frame(width: 8, height: 8)
                         .shadow(color: (active ? WipaTheme.statusRecording : WipaTheme.statusReady).opacity(0.75), radius: 4)
-                    Text(active ? "กำลังฟัง..." : "พร้อมใช้งาน")
+                    Text(active ? L10n.t("กำลังฟัง...", "Listening...") : L10n.t("พร้อมใช้งาน", "Ready"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(WipaTheme.textPrimary)
                     Spacer()
@@ -125,7 +129,10 @@ struct MainWindowView: View {
                         tint: WipaTheme.dictationSoft
                     )
                 }
-                Text("\(store.settings.dictationHotkey.symbolLabel) พิมพ์ • \(store.settings.agentHotkey.symbolLabel) ผู้ช่วย")
+                Text(L10n.t(
+                    "\(store.settings.dictationHotkey.symbolLabel) พิมพ์ • \(store.settings.agentHotkey.symbolLabel) ผู้ช่วย • \(store.settings.slideCaptureHotkey.symbolLabel) สไลด์",
+                    "\(store.settings.dictationHotkey.symbolLabel) Dictate • \(store.settings.agentHotkey.symbolLabel) Assist • \(store.settings.slideCaptureHotkey.symbolLabel) Slide"
+                ))
                     .font(.system(size: 10.5, design: .monospaced))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)

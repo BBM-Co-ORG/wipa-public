@@ -64,10 +64,13 @@ final class AIService {
     func transcribeAndPolishDictation(
         audioURL: URL,
         settings: AppSettings,
-        dictionaryContext: String
+        dictionaryContext: String,
+        styleOverride: DictationStyle? = nil,
+        extraContext: String = ""
     ) async throws -> DictationResult {
         try ensureConfigurationValid(settings: settings)
-        WipaLogger.shared.info("AI", "transcribeAndPolishDictation provider=\(settings.provider.shortName), asr=\(settings.asrEngine.rawValue)")
+        let resolvedStyle = styleOverride ?? settings.dictationStyle
+        WipaLogger.shared.info("AI", "transcribeAndPolishDictation provider=\(settings.provider.shortName), asr=\(settings.asrEngine.rawValue), style=\(resolvedStyle.rawValue)")
 
         if shouldUseOpenThaiASR(settings: settings) {
             let raw = try await OpenThaiStreamingService.shared.transcribeFile(
@@ -77,71 +80,190 @@ final class AIService {
             let polished = try await polishExistingText(
                 rawText: raw,
                 settings: settings,
-                dictionaryContext: dictionaryContext
+                dictionaryContext: dictionaryContext,
+                styleOverride: resolvedStyle,
+                extraContext: extraContext
             )
             return DictationResult(rawText: raw, polishedText: polished, providerUsed: settings.provider)
         }
 
         switch settings.provider {
         case .gemini:
-            return try await geminiDictation(audioURL: audioURL, settings: settings, dictionaryContext: dictionaryContext)
+            return try await geminiDictation(
+                audioURL: audioURL,
+                settings: settings,
+                dictionaryContext: dictionaryContext,
+                styleOverride: resolvedStyle,
+                extraContext: extraContext
+            )
         case .openAI:
-            return try await openAIDictation(audioURL: audioURL, settings: settings, dictionaryContext: dictionaryContext)
+            let raw = try await callOpenAIWhisper(audioURL: audioURL, language: settings.language, settings: settings)
+            let polished = try await polishExistingText(
+                rawText: raw,
+                settings: settings,
+                dictionaryContext: dictionaryContext,
+                styleOverride: resolvedStyle,
+                extraContext: extraContext
+            )
+            return DictationResult(rawText: raw, polishedText: polished, providerUsed: .openAI)
         case .openThai:
             let raw = try await transcribeWithOpenThaiOrApple(audioURL: audioURL, settings: settings)
-            let polished = try await polishExistingText(rawText: raw, settings: settings, dictionaryContext: dictionaryContext)
+            let polished = try await polishExistingText(rawText: raw, settings: settings, dictionaryContext: dictionaryContext, styleOverride: resolvedStyle, extraContext: extraContext)
             return DictationResult(rawText: raw, polishedText: polished, providerUsed: .openThai)
         case .claudeCLI:
             let raw = try await transcribeWithOpenThaiOrApple(audioURL: audioURL, settings: settings)
-            let polished = try await polishExistingText(rawText: raw, settings: settings, dictionaryContext: dictionaryContext)
+            let polished = try await polishExistingText(rawText: raw, settings: settings, dictionaryContext: dictionaryContext, styleOverride: resolvedStyle, extraContext: extraContext)
             return DictationResult(rawText: raw, polishedText: polished, providerUsed: .claudeCLI)
         case .codexCLI:
             let raw = try await transcribeWithOpenThaiOrApple(audioURL: audioURL, settings: settings)
-            let polished = try await polishExistingText(rawText: raw, settings: settings, dictionaryContext: dictionaryContext)
+            let polished = try await polishExistingText(rawText: raw, settings: settings, dictionaryContext: dictionaryContext, styleOverride: resolvedStyle, extraContext: extraContext)
             return DictationResult(rawText: raw, polishedText: polished, providerUsed: .codexCLI)
         case .onDevice:
             let raw = try await SpeechService.shared.transcribeAudioFile(url: audioURL, language: settings.language)
-            let polished = cleanDictationLocally(raw, style: settings.dictationStyle)
+            let polished = cleanDictationLocally(raw, style: resolvedStyle)
             return DictationResult(rawText: raw, polishedText: polished, providerUsed: .onDevice)
         }
+    }
+
+    func buildDictationSystemPrompt(
+        style: DictationStyle,
+        dictionaryContext: String,
+        extraContext: String = ""
+    ) -> String {
+        var parts: [String] = [
+            "You are Wipa's intelligent Thai/English voice dictation editor.",
+            style.promptInstruction
+        ]
+        if !extraContext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(extraContext)
+        }
+        if !dictionaryContext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(dictionaryContext)
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    func canFastLocalPolish(rawText: String, style: DictationStyle) -> Bool {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+
+        // Keep deep LLM rewriting for formal, bullet, or technical styles, and for longer AI prompts
+        let maxFastLen: Int
+        switch style {
+        case .natural, .casual, .autoContext:
+            maxFastLen = 48
+        case .aiPrompt:
+            maxFastLen = 36 // Instant ping-pong replies ("ทำเลย", "เอาข้อ 2"); longer specs get structured
+        case .formal, .bulletPoints, .technical:
+            return false
+        }
+        guard trimmed.count <= maxFastLen else { return false }
+
+        let lower = trimmed.lowercased()
+        let backtrackCues = [
+            "เอ้ย", "เดี๋ยว", "ไม่ใช่", "ไม่เอา", "เปลี่ยนเป็น", "แก้เป็น", "ลบอัน",
+            "actually", "wait no", "scratch that", "make that", "sorry i meant",
+            "ข้อแรก", "ข้อสอง", "หนึ่ง", "สอง", "สาม"
+        ]
+        if backtrackCues.contains(where: { lower.contains($0) }) {
+            return false
+        }
+        return true
     }
 
     func polishExistingText(
         rawText: String,
         settings: AppSettings,
-        dictionaryContext: String
+        dictionaryContext: String,
+        styleOverride: DictationStyle? = nil,
+        extraContext: String = ""
     ) async throws -> String {
         try ensureConfigurationValid(settings: settings)
+        let style = styleOverride ?? settings.dictationStyle
+
+        // Fast Polish Mode: instant sub-100ms local cleanup for short clean utterances
+        if settings.dictationPolishSpeed == .fast && canFastLocalPolish(rawText: rawText, style: style) {
+            WipaLogger.shared.info("AI", "Fast Polish local bypass (\(rawText.count) chars, style=\(style.rawValue))")
+            return cleanDictationLocally(rawText, style: style)
+        }
+
+        let system = buildDictationSystemPrompt(style: style, dictionaryContext: dictionaryContext, extraContext: extraContext)
         switch settings.provider {
         case .gemini:
             let prompt = """
-            You are Wipa's voice dictation editor.
-            \(settings.dictationStyle.promptInstruction)
-            \(dictionaryContext)
-            Return ONLY the final polished text with no explanations or quotes.
+            \(system)
 
             Spoken transcript:
             \(rawText)
             """
             return try await callGeminiText(prompt: prompt, settings: settings).trimmingCharacters(in: .whitespacesAndNewlines)
         case .openAI:
-            let system = "You are Wipa's voice dictation editor. \(settings.dictationStyle.promptInstruction) \(dictionaryContext) Return ONLY the polished text."
             return try await callOpenAIChat(system: system, user: rawText, settings: settings).trimmingCharacters(in: .whitespacesAndNewlines)
         case .openThai:
-            let system = "You are Wipa's Thai-first voice dictation editor. \(settings.dictationStyle.promptInstruction) \(dictionaryContext) Return ONLY the polished text with no explanation."
             do {
                 return try await callOpenThaiLLMChat(system: system, user: rawText, settings: settings).trimmingCharacters(in: .whitespacesAndNewlines)
             } catch {
-                return cleanDictationLocally(rawText, style: settings.dictationStyle)
+                return cleanDictationLocally(rawText, style: style)
             }
         case .claudeCLI:
-            let system = "You are Wipa's voice dictation editor. \(settings.dictationStyle.promptInstruction) \(dictionaryContext) Return ONLY the final polished text with no explanations, quotes, or markdown."
-            return try await LocalCLIService.shared.runClaude(system: system, user: rawText, settings: settings)
+            var effectiveSettings = settings
+            if settings.dictationPolishSpeed == .fast && settings.claudeCLIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                effectiveSettings.claudeCLIModel = "haiku"
+            }
+            return try await LocalCLIService.shared.runClaude(system: system, user: rawText, settings: effectiveSettings)
         case .codexCLI:
-            let system = "You are Wipa's voice dictation editor. \(settings.dictationStyle.promptInstruction) \(dictionaryContext) Return ONLY the final polished text with no explanations, quotes, or markdown."
             return try await LocalCLIService.shared.runCodex(system: system, user: rawText, settings: settings)
         case .onDevice:
-            return cleanDictationLocally(rawText, style: settings.dictationStyle)
+            return cleanDictationLocally(rawText, style: style)
+        }
+    }
+
+    func transformSelectedText(
+        selectedText: String,
+        instruction: String,
+        settings: AppSettings,
+        dictionaryContext: String,
+        extraContext: String = ""
+    ) async throws -> String {
+        try ensureConfigurationValid(settings: settings)
+        let system = """
+        You are Wipa's in-place voice text editor (Command Mode).
+        Apply the user's spoken instruction directly to the selected text (such as translate, make more polite/concise/casual/formal, fix grammar, summarize into bullets, rewrite, or expand).
+        - Output ONLY the final replacement text ready to paste over the selection.
+        - Do NOT include explanations, preambles, quotes, or markdown fences unless the instruction explicitly asks for code.
+        \(extraContext.isEmpty ? "" : "\n\(extraContext)")
+        \(dictionaryContext.isEmpty ? "" : "\n\(dictionaryContext)")
+        """
+        let userPayload = """
+        Spoken instruction:
+        \(instruction)
+
+        Selected text to edit:
+        \"\"\"
+        \(selectedText)
+        \"\"\"
+        """
+
+        switch settings.provider {
+        case .gemini:
+            return try await callGeminiText(prompt: system + "\n\n" + userPayload, settings: settings)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        case .openAI:
+            return try await callOpenAIChat(system: system, user: userPayload, settings: settings)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        case .openThai:
+            return try await callOpenThaiLLMChat(system: system, user: userPayload, settings: settings)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        case .claudeCLI:
+            return try await LocalCLIService.shared.runClaude(system: system, user: userPayload, settings: settings)
+        case .codexCLI:
+            return try await LocalCLIService.shared.runCodex(system: system, user: userPayload, settings: settings)
+        case .onDevice:
+            throw NSError(
+                domain: "Wipa.VoiceCommand",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "โหมดสั่งแก้ข้อความ (Voice Edit) ต้องใช้ AI Provider (เช่น Claude CLI, Gemini, OpenAI หรือ OpenThai LLM)"]
+            )
         }
     }
 
@@ -161,14 +283,25 @@ final class AIService {
         let highlightNote = highlightTimestamps.isEmpty
             ? "None"
             : highlightTimestamps.map { formatTimestamp($0) }.joined(separator: ", ")
-        let slideNote = slides.isEmpty
-            ? "None"
-            : slides.map { "\(formatTimestamp($0.timestamp)) (\($0.caption))" }.joined(separator: ", ")
+        let slideNote: String
+        if slides.isEmpty {
+            slideNote = "None"
+        } else {
+            slideNote = slides.map { slide in
+                let header = "[\(formatTimestamp(slide.timestamp))] \(slide.caption)"
+                let cleanOCR = slide.ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if cleanOCR.isEmpty {
+                    return header
+                }
+                return "\(header)\nSlide OCR Content:\n\(String(cleanOCR.prefix(1200)))"
+            }.joined(separator: "\n---\n")
+        }
 
         let schemaInstruction = """
         Analyze this audio recording titled "\(title)" using the template "\(template.displayName)".
         User-bookmarked highlight timestamps: \(highlightNote).
-        Captured slide snapshots: \(slideNote).
+        Captured slide snapshots & extracted OCR text (incorporate exact figures, titles, and decisions shown on slides into the summary when relevant):
+        \(slideNote)
         \(dictionaryContext)
         Preserve the primary language spoken (Thai, English, or mixed Thai-English).
         Return ONLY valid JSON (no markdown fences) matching this exact structure:
@@ -191,67 +324,137 @@ final class AIService {
         }
         """
 
-        switch effectiveProvider(settings: settings) {
+        switch settings.provider {
         case .gemini:
-            if shouldUseOpenThaiASR(settings: settings) {
-                let transcript = try await transcribeDualChannelIfAvailable(
+            if shouldUseOpenThaiASR(settings: settings) || settings.enableSpeakerDiarization {
+                let prepared = try await transcribeMeetingWithOptionalDiarization(
                     audioURL: audioURL,
                     micTrackURL: micTrackURL,
                     systemAudioURL: systemAudioURL,
                     settings: settings
                 )
-                let jsonText = try await callGeminiText(prompt: schemaInstruction + "\n\nTranscript:\n" + transcript, settings: settings)
-                return parseMeetingJSON(jsonText, fallbackTranscript: transcript, template: template, title: title)
+                let jsonText = try await callGeminiText(prompt: schemaInstruction + "\n\nTranscript:\n" + prepared.text, settings: settings)
+                return parseMeetingJSON(jsonText, fallbackTranscript: prepared.text, fallbackSegments: prepared.segments, template: template, title: title)
             }
             let jsonText = try await callGeminiAudio(audioURL: audioURL, prompt: schemaInstruction, settings: settings)
             return parseMeetingJSON(jsonText, fallbackTranscript: "", template: template, title: title)
 
         case .openAI:
-            let transcript = shouldUseOpenThaiASR(settings: settings)
-                ? try await transcribeDualChannelIfAvailable(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
-                : try await callOpenAIWhisper(audioURL: audioURL, language: settings.language, settings: settings)
+            let prepared: (text: String, segments: [TranscriptSegment])
+            if shouldUseOpenThaiASR(settings: settings) || settings.enableSpeakerDiarization {
+                prepared = try await transcribeMeetingWithOptionalDiarization(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
+            } else {
+                let t = try await callOpenAIWhisper(audioURL: audioURL, language: settings.language, settings: settings)
+                prepared = (t, [])
+            }
             let jsonText = try await callOpenAIChat(
-                system: "You are Wipa's meeting intelligence assistant. Always output strict valid JSON without markdown code fences.",
-                user: schemaInstruction + "\n\nTranscript:\n" + transcript,
+                system: "You are Wipa's meeting intelligence assistant. Always output strict valid JSON without markdown code fences. Preserve the acoustic speaker labels and timestamps when provided in the transcript (you may append identified names like 'Speaker 1 (ชื่อ)').",
+                user: schemaInstruction + "\n\nTranscript:\n" + prepared.text,
                 settings: settings
             )
-            return parseMeetingJSON(jsonText, fallbackTranscript: transcript, template: template, title: title)
+            return parseMeetingJSON(jsonText, fallbackTranscript: prepared.text, fallbackSegments: prepared.segments, template: template, title: title)
 
         case .openThai:
-            let transcript = try await transcribeDualChannelIfAvailable(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
+            let prepared = try await transcribeMeetingWithOptionalDiarization(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
             do {
                 let jsonText = try await callOpenThaiLLMChat(
-                    system: "You are Wipa's Thai meeting intelligence assistant. Always output strict valid JSON without markdown code fences.",
-                    user: schemaInstruction + "\n\nTranscript:\n" + transcript,
+                    system: "You are Wipa's Thai meeting intelligence assistant. Always output strict valid JSON without markdown code fences. Preserve the acoustic speaker labels and timestamps when provided.",
+                    user: schemaInstruction + "\n\nTranscript:\n" + prepared.text,
                     settings: settings
                 )
-                return parseMeetingJSON(jsonText, fallbackTranscript: transcript, template: template, title: title)
+                return parseMeetingJSON(jsonText, fallbackTranscript: prepared.text, fallbackSegments: prepared.segments, template: template, title: title)
             } catch {
-                return buildLocalMeetingAnalysis(transcript: transcript, title: title, template: template, highlights: highlightTimestamps)
+                return buildLocalMeetingAnalysis(transcript: prepared.text, existingSegments: prepared.segments, title: title, template: template, highlights: highlightTimestamps)
             }
 
         case .claudeCLI:
-            let transcript = try await transcribeDualChannelIfAvailable(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
+            let prepared = try await transcribeMeetingWithOptionalDiarization(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
             let jsonText = try await LocalCLIService.shared.runClaude(
-                system: "You are Wipa's meeting intelligence assistant. Always output strict valid JSON without markdown code fences.",
-                user: schemaInstruction + "\n\nTranscript:\n" + transcript,
+                system: "You are Wipa's meeting intelligence assistant. Always output strict valid JSON without markdown code fences. Preserve the acoustic speaker labels and timestamps when provided in the transcript (you may append identified names in parentheses if clear from context).",
+                user: schemaInstruction + "\n\nTranscript:\n" + prepared.text,
                 settings: settings
             )
-            return parseMeetingJSON(jsonText, fallbackTranscript: transcript, template: template, title: title)
+            return parseMeetingJSON(jsonText, fallbackTranscript: prepared.text, fallbackSegments: prepared.segments, template: template, title: title)
 
         case .codexCLI:
-            let transcript = try await transcribeDualChannelIfAvailable(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
+            let prepared = try await transcribeMeetingWithOptionalDiarization(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
             let jsonText = try await LocalCLIService.shared.runCodex(
-                system: "You are Wipa's meeting intelligence assistant. Always output strict valid JSON without markdown code fences.",
-                user: schemaInstruction + "\n\nTranscript:\n" + transcript,
+                system: "You are Wipa's meeting intelligence assistant. Always output strict valid JSON without markdown code fences. Preserve the acoustic speaker labels and timestamps when provided in the transcript.",
+                user: schemaInstruction + "\n\nTranscript:\n" + prepared.text,
                 settings: settings
             )
-            return parseMeetingJSON(jsonText, fallbackTranscript: transcript, template: template, title: title)
+            return parseMeetingJSON(jsonText, fallbackTranscript: prepared.text, fallbackSegments: prepared.segments, template: template, title: title)
 
         case .onDevice:
-            let transcript = try await transcribeDualChannelIfAvailable(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
-            return buildLocalMeetingAnalysis(transcript: transcript, title: title, template: template, highlights: highlightTimestamps)
+            let prepared = try await transcribeMeetingWithOptionalDiarization(audioURL: audioURL, micTrackURL: micTrackURL, systemAudioURL: systemAudioURL, settings: settings)
+            return buildLocalMeetingAnalysis(transcript: prepared.text, existingSegments: prepared.segments, title: title, template: template, highlights: highlightTimestamps)
         }
+    }
+
+    private func transcribeMeetingWithOptionalDiarization(
+        audioURL: URL,
+        micTrackURL: URL?,
+        systemAudioURL: URL?,
+        settings: AppSettings
+    ) async throws -> (text: String, segments: [TranscriptSegment]) {
+        let openThai = OpenThaiStreamingService.shared
+        let serverOK = (settings.enableSpeakerDiarization && settings.asrEngine != .appleSpeech)
+            ? await openThai.pingASRServer(baseURL: settings.openThaiASRBaseURL)
+            : false
+        let canUseDiarization = serverOK && openThai.diarizationReady
+
+        if canUseDiarization {
+            // Case A: Dual-track (Mic = คุณ + System = Voiceprint-diarized ผู้ร่วมประชุม 1, 2, 3...)
+            if let sysURL = systemAudioURL, FileManager.default.fileExists(atPath: sysURL.path) {
+                var allSegments: [TranscriptSegment] = []
+
+                let micSource = (micTrackURL != nil && FileManager.default.fileExists(atPath: micTrackURL!.path)) ? micTrackURL! : audioURL
+                if let micRes = try? await openThai.transcribeFileDiarized(
+                    audioURL: micSource,
+                    baseURL: settings.openThaiASRBaseURL,
+                    numSpeakers: 1,
+                    speakerPrefix: "คุณ"
+                ) {
+                    allSegments.append(contentsOf: micRes.segments.map {
+                        TranscriptSegment(speaker: "คุณ (ไมค์)", timestamp: $0.timestamp, text: $0.text, isHighlighted: $0.isHighlighted)
+                    })
+                }
+
+                if let sysRes = try? await openThai.transcribeFileDiarized(
+                    audioURL: sysURL,
+                    baseURL: settings.openThaiASRBaseURL,
+                    numSpeakers: settings.diarizationExpectedSpeakers,
+                    speakerPrefix: "ผู้ร่วมประชุม"
+                ) {
+                    allSegments.append(contentsOf: sysRes.segments)
+                }
+
+                if !allSegments.isEmpty {
+                    allSegments.sort { $0.timestamp < $1.timestamp }
+                    let fullText = allSegments.map { "[\($0.timestamp)] \($0.speaker): \($0.text)" }.joined(separator: "\n")
+                    return (fullText, allSegments)
+                }
+            }
+
+            // Case B: Single-track (Mic-Only or System-Only) -> True Voiceprint Speaker Diarization!
+            if let diarized = try? await openThai.transcribeFileDiarized(
+                audioURL: audioURL,
+                baseURL: settings.openThaiASRBaseURL,
+                numSpeakers: settings.diarizationExpectedSpeakers,
+                speakerPrefix: "Speaker"
+            ), !diarized.segments.isEmpty {
+                return (diarized.fullText, diarized.segments)
+            }
+        }
+
+        // Fallback to standard transcription
+        let text = try await transcribeDualChannelIfAvailable(
+            audioURL: audioURL,
+            micTrackURL: micTrackURL,
+            systemAudioURL: systemAudioURL,
+            settings: settings
+        )
+        return (text, [])
     }
 
     private func transcribeDualChannelIfAvailable(
@@ -287,12 +490,18 @@ final class AIService {
         meeting: MeetingRecording,
         settings: AppSettings
     ) async throws -> String {
+        let slidesContext = meeting.slides.compactMap { slide -> String? in
+            let text = slide.ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            return "[\(formatTimestamp(slide.timestamp)) • \(slide.caption)]\n\(text)"
+        }.joined(separator: "\n---\n")
+
         let context = """
         Meeting Title: \(meeting.title)
         Summary: \(meeting.summary?.overview ?? "N/A")
         Key Points: \((meeting.summary?.keyPoints ?? []).joined(separator: "; "))
         Action Items: \((meeting.summary?.actionItems ?? []).map { $0.title }.joined(separator: "; "))
-        Transcript:
+        \(slidesContext.isEmpty ? "" : "Slide OCR Contents:\n\(slidesContext)\n")Transcript:
         \(meeting.fullTranscriptText)
         """
 
@@ -517,14 +726,16 @@ final class AIService {
     private func geminiDictation(
         audioURL: URL,
         settings: AppSettings,
-        dictionaryContext: String
+        dictionaryContext: String,
+        styleOverride: DictationStyle? = nil,
+        extraContext: String = ""
     ) async throws -> DictationResult {
+        let style = styleOverride ?? settings.dictationStyle
         let prompt = """
         Listen to this dictation audio.
         1. Produce an accurate verbatim raw transcript ("rawText").
-        2. Produce a polished version ("polishedText") following this style: \(settings.dictationStyle.promptInstruction)
-        \(dictionaryContext)
-        Handle mixed Thai and English seamlessly, fix mid-sentence self-corrections, and remove filler words ("เอ่อ", "อ่า", "um", "uh").
+        2. Produce a polished version ("polishedText") following these instructions:
+        \(buildDictationSystemPrompt(style: style, dictionaryContext: dictionaryContext, extraContext: extraContext))
         Return ONLY valid JSON (no markdown fences):
         { "rawText": "...", "polishedText": "..." }
         """
@@ -740,6 +951,7 @@ final class AIService {
 
     private func buildLocalMeetingAnalysis(
         transcript: String,
+        existingSegments: [TranscriptSegment] = [],
         title: String,
         template: SummaryTemplate,
         highlights: [TimeInterval]
@@ -749,16 +961,21 @@ final class AIService {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
 
-        let segments: [TranscriptSegment] = sentences.isEmpty
-            ? [TranscriptSegment(speaker: "Speaker 1", timestamp: "00:00", text: transcript)]
-            : sentences.enumerated().map { idx, line in
-                TranscriptSegment(
-                    speaker: "Speaker 1",
-                    timestamp: formatTimestamp(TimeInterval(idx * 10)),
-                    text: line,
-                    isHighlighted: !highlights.isEmpty && idx == 0
-                )
-            }
+        let segments: [TranscriptSegment]
+        if !existingSegments.isEmpty {
+            segments = existingSegments
+        } else {
+            segments = sentences.isEmpty
+                ? [TranscriptSegment(speaker: "Speaker 1", timestamp: "00:00", text: transcript)]
+                : sentences.enumerated().map { idx, line in
+                    TranscriptSegment(
+                        speaker: "Speaker 1",
+                        timestamp: formatTimestamp(TimeInterval(idx * 10)),
+                        text: line,
+                        isHighlighted: !highlights.isEmpty && idx == 0
+                    )
+                }
+        }
 
         let actionKeywords = ["ต้อง", "จะทำ", "ส่ง", "นัด", "ติดตาม", "todo", "action", "follow up", "deadline", "สร้าง", "เช็ค"]
         let actionItems = sentences
@@ -923,6 +1140,7 @@ final class AIService {
     private func parseMeetingJSON(
         _ rawJSON: String,
         fallbackTranscript: String,
+        fallbackSegments: [TranscriptSegment] = [],
         template: SummaryTemplate,
         title: String
     ) -> MeetingAnalysisResult {
@@ -931,6 +1149,7 @@ final class AIService {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return buildLocalMeetingAnalysis(
                 transcript: fallbackTranscript.isEmpty ? rawJSON : fallbackTranscript,
+                existingSegments: fallbackSegments,
                 title: title,
                 template: template,
                 highlights: []
@@ -938,14 +1157,15 @@ final class AIService {
         }
 
         let rawSegments = obj["segments"] as? [[String: Any]] ?? []
-        let segments: [TranscriptSegment] = rawSegments.map { item in
+        let parsedSegments: [TranscriptSegment] = rawSegments.map { item in
             TranscriptSegment(
                 speaker: item["speaker"] as? String ?? "Speaker",
                 timestamp: item["timestamp"] as? String ?? "00:00",
                 text: item["text"] as? String ?? "",
                 isHighlighted: item["isHighlighted"] as? Bool ?? false
             )
-        }
+        }.filter { !$0.text.isEmpty }
+        let segments = parsedSegments.isEmpty ? fallbackSegments : parsedSegments
 
         let fullText = segments.isEmpty
             ? fallbackTranscript

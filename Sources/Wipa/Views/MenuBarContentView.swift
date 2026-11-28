@@ -40,7 +40,7 @@ struct MenuBarContentView: View {
                     Image(systemName: isDictating ? "stop.circle.fill" : "mic.fill")
                         .foregroundStyle(isDictating ? WipaTheme.statusRecording : WipaTheme.dictationInk)
                         .frame(width: 18)
-                    Text(isDictating ? "หยุดและพิมพ์ข้อความ" : "พิมพ์เสียงทันที")
+                    Text(isDictating ? L10n.t("หยุดและพิมพ์ข้อความ", "Stop & Paste Text") : L10n.t("พิมพ์เสียงทันที", "Quick Dictate"))
                         .foregroundStyle(WipaTheme.textPrimary)
                     Spacer()
                     Text(store.settings.dictationHotkey.symbolLabel)
@@ -60,7 +60,7 @@ struct MenuBarContentView: View {
                     Image(systemName: recorder.activeMode == .agentCommand ? "stop.circle.fill" : "cpu.fill")
                         .foregroundStyle(recorder.activeMode == .agentCommand ? WipaTheme.statusRecording : WipaTheme.agentIcon)
                         .frame(width: 18)
-                    Text(recorder.activeMode == .agentCommand ? "ส่งคำสั่งให้ผู้ช่วยวิภา" : "สั่งงานผู้ช่วยวิภา")
+                    Text(recorder.activeMode == .agentCommand ? L10n.t("ส่งคำสั่งให้ผู้ช่วยวิภา", "Send to Wipa Assistant") : L10n.t("สั่งงานผู้ช่วยวิภา", "Wipa Assistant"))
                         .foregroundStyle(WipaTheme.textPrimary)
                     Spacer()
                     Text(store.settings.agentHotkey.symbolLabel)
@@ -81,7 +81,7 @@ struct MenuBarContentView: View {
                     Image(systemName: "record.circle")
                         .foregroundStyle(WipaTheme.meetingsInk)
                         .frame(width: 18)
-                    Text("บันทึกเสียงและสรุปประชุม")
+                    Text(L10n.t("บันทึกเสียงและสรุปประชุม", "Voice Notes & Meetings"))
                         .foregroundStyle(WipaTheme.textPrimary)
                     Spacer()
                 }
@@ -95,11 +95,11 @@ struct MenuBarContentView: View {
                 Divider()
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("ข้อความล่าสุด")
+                        Text(L10n.t("ข้อความล่าสุด", "Latest Dictation"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(WipaTheme.textSecondary)
                         Spacer()
-                        Button("คัดลอก") {
+                        Button(L10n.t("คัดลอก", "Copy")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(latest.polishedText, forType: .string)
                         }
@@ -121,7 +121,7 @@ struct MenuBarContentView: View {
             Divider()
 
             HStack {
-                Button("เปิดหน้าต่างหลัก") {
+                Button(L10n.t("เปิดหน้าต่างหลัก", "Open Wipa")) {
                     openMainWindow()
                 }
                 .buttonStyle(.borderedProminent)
@@ -130,7 +130,7 @@ struct MenuBarContentView: View {
 
                 Spacer()
 
-                Button("ออกจากแอป") {
+                Button(L10n.t("ออกจากแอป", "Quit")) {
                     NSApp.terminate(nil)
                 }
                 .buttonStyle(.bordered)
@@ -149,6 +149,8 @@ struct MenuBarContentView: View {
 
     private func openMainWindow() {
         NSApp.activate(ignoringOtherApps: true)
-        openWindow(id: "main")
+        if !FloatingMeetingBarController.shared.restoreHiddenMainWindowIfNeeded() {
+            openWindow(id: "main")
+        }
     }
 }

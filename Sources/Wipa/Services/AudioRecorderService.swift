@@ -17,6 +17,8 @@ final class AudioRecorderService: NSObject, ObservableObject, AVAudioRecorderDel
     @Published var isPlaying: Bool = false
     @Published var playingURL: URL?
     @Published var playbackProgress: Double = 0
+    @Published var playbackCurrentTime: TimeInterval = 0
+    @Published var playbackDuration: TimeInterval = 0
     @Published var microphoneAuthorized: Bool = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
 
     enum RecordingPurpose: Equatable {
@@ -185,11 +187,26 @@ final class AudioRecorderService: NSObject, ObservableObject, AVAudioRecorderDel
         waveformSamples = updated
     }
 
-    // MARK: - Playback
+    // MARK: - Playback & Click-to-Seek
 
     func togglePlayback(url: URL) {
         if isPlaying, playingURL == url {
             stopPlayback()
+            return
+        }
+        playAndSeek(url: url, to: 0)
+    }
+
+    func playAndSeek(url: URL, to seconds: TimeInterval) {
+        if isPlaying, playingURL == url, let existing = player {
+            let clamped = max(0, min(seconds, max(existing.duration - 0.1, 0)))
+            existing.currentTime = clamped
+            playbackCurrentTime = clamped
+            playbackDuration = existing.duration
+            playbackProgress = existing.duration > 0 ? clamped / existing.duration : 0
+            if !existing.isPlaying {
+                existing.play()
+            }
             return
         }
 
@@ -198,15 +215,22 @@ final class AudioRecorderService: NSObject, ObservableObject, AVAudioRecorderDel
             let newPlayer = try AVAudioPlayer(contentsOf: url)
             newPlayer.delegate = self
             newPlayer.prepareToPlay()
+            let clamped = max(0, min(seconds, max(newPlayer.duration - 0.1, 0)))
+            newPlayer.currentTime = clamped
             newPlayer.play()
+
             self.player = newPlayer
             self.playingURL = url
             self.isPlaying = true
-            self.playbackProgress = 0
+            self.playbackDuration = newPlayer.duration
+            self.playbackCurrentTime = clamped
+            self.playbackProgress = newPlayer.duration > 0 ? clamped / newPlayer.duration : 0
 
             playbackTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
                 Task { @MainActor in
                     guard let self, let player = self.player, player.duration > 0 else { return }
+                    self.playbackCurrentTime = player.currentTime
+                    self.playbackDuration = player.duration
                     self.playbackProgress = player.currentTime / player.duration
                 }
             }
@@ -214,6 +238,15 @@ final class AudioRecorderService: NSObject, ObservableObject, AVAudioRecorderDel
             isPlaying = false
             playingURL = nil
         }
+    }
+
+    func seekPlayback(toFraction fraction: Double) {
+        guard let player, player.duration > 0 else { return }
+        let clampedFraction = max(0, min(1, fraction))
+        let target = clampedFraction * player.duration
+        player.currentTime = target
+        playbackCurrentTime = target
+        playbackProgress = clampedFraction
     }
 
     func stopPlayback() {
@@ -224,6 +257,8 @@ final class AudioRecorderService: NSObject, ObservableObject, AVAudioRecorderDel
         isPlaying = false
         playingURL = nil
         playbackProgress = 0
+        playbackCurrentTime = 0
+        playbackDuration = 0
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

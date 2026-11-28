@@ -38,13 +38,29 @@ for resource_bundle in "${BIN_DIR}"/*.bundle; do
   fi
 done
 
+# Ensure macOS recognizes both English and Thai localizations for native AppKit menus
+mkdir -p "${RESOURCES_DIR}/en.lproj" "${RESOURCES_DIR}/th.lproj"
+cat > "${RESOURCES_DIR}/en.lproj/InfoPlist.strings" << 'EOF'
+"CFBundleDisplayName" = "Wipa";
+"CFBundleName" = "Wipa";
+EOF
+cat > "${RESOURCES_DIR}/th.lproj/InfoPlist.strings" << 'EOF'
+"CFBundleDisplayName" = "Wipa";
+"CFBundleName" = "Wipa";
+EOF
+
 cat > "${CONTENTS_DIR}/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>th</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>th</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>Wipa</string>
     <key>CFBundleIdentifier</key>

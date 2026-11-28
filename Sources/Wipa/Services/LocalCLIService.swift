@@ -177,7 +177,7 @@ final class LocalCLIService: ObservableObject {
 
     // MARK: - Subprocess Execution
 
-    private static func extractConciseCLIError(_ raw: String) -> String {
+    private nonisolated static func extractConciseCLIError(_ raw: String) -> String {
         let lines = raw.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
         // Look for JSON API error lines like: ERROR: {"type":"error",...,"message":"..."}
         for line in lines.reversed() {

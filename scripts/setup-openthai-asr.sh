@@ -26,6 +26,20 @@ snapshot_download(repo_id='${REPO_ID}', local_dir='${MODEL_DIR}')
 print('Download complete!')
 "
 
+echo "==> Downloading Local Speaker Diarization models (Pyannote 3.0 + TitaNet ~44 MB)..."
+DIAR_DIR="${MODELS_ROOT}/speaker-diarization"
+mkdir -p "${DIAR_DIR}"
+if [ ! -f "${DIAR_DIR}/sherpa-onnx-pyannote-segmentation-3-0/model.onnx" ]; then
+  curl -L -sS -o "${DIAR_DIR}/pyannote-seg.tar.bz2" \
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
+  tar -xjf "${DIAR_DIR}/pyannote-seg.tar.bz2" -C "${DIAR_DIR}"
+  rm -f "${DIAR_DIR}/pyannote-seg.tar.bz2"
+fi
+if [ ! -f "${DIAR_DIR}/nemo_en_titanet_small.onnx" ]; then
+  curl -L -sS -o "${DIAR_DIR}/nemo_en_titanet_small.onnx" \
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_small.onnx"
+fi
+
 echo ""
-echo "==> Done! Model stored outside Wipa.app at: ${MODEL_DIR}"
-echo "    Start the local ASR server with: ./scripts/run-openthai-asr.sh"
+echo "==> Done! Models stored outside Wipa.app at: ${MODELS_ROOT}"
+echo "    Start the local ASR + Diarization server with: ./scripts/run-openthai-asr.sh"

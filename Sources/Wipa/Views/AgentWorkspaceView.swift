@@ -8,12 +8,21 @@ struct AgentWorkspaceView: View {
     @State private var commandInput: String = ""
     @State private var quickTaskTitle: String = ""
 
-    private let sampleCommands = [
-        "สร้างนัดประชุมทีมพรุ่งนี้ 10 โมง",
-        "เพิ่มงานสรุปงบ Q4 เป็นงานด่วน",
-        "บันทึกโน้ตไอเดียเปิดตัว Wipa",
-        "ร่างอีเมลอัปเดตงานให้ทีม"
-    ]
+    private var sampleCommands: [String] {
+        L10n.isEnglish
+            ? [
+                "Schedule team sync tomorrow at 10 AM",
+                "Add urgent task to review Q4 budget",
+                "Save note on Wipa launch ideas",
+                "Draft weekly update email for team"
+            ]
+            : [
+                "สร้างนัดประชุมทีมพรุ่งนี้ 10 โมง",
+                "เพิ่มงานสรุปงบ Q4 เป็นงานด่วน",
+                "บันทึกโน้ตไอเดียเปิดตัว Wipa",
+                "ร่างอีเมลอัปเดตงานให้ทีม"
+            ]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,11 +45,14 @@ struct AgentWorkspaceView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("ผู้ช่วยวิภา (Wipa Assistant)")
+                    Text(L10n.t("ผู้ช่วยวิภา (Wipa Assistant)", "Wipa Assistant"))
                         .font(.system(size: 22, weight: .semibold))
                         .kerning(-0.35)
                         .foregroundStyle(WipaTheme.textPrimary)
-                    Text("สั่งงานข้ามแอปบน macOS ด้วยเสียง (⌥⇧Space) หรือพิมพ์คำสั่ง — สร้างงาน, Reminders, Calendar, ร่างอีเมล, โน้ต, Shortcuts และ Webhook")
+                    Text(L10n.t(
+                        "สั่งงานข้ามแอปบน macOS ด้วยเสียง (\(store.settings.agentHotkey.symbolLabel)) หรือพิมพ์คำสั่ง — สร้างงาน, Reminders, Calendar, ร่างอีเมล, โน้ต, Shortcuts และ Webhook",
+                        "Control macOS workflows by voice (\(store.settings.agentHotkey.symbolLabel)) or text — Tasks, Reminders, Calendar, Mail drafts, Notes, Shortcuts & Webhooks."
+                    ))
                         .font(.system(size: 12.5))
                         .foregroundStyle(WipaTheme.textSecondary)
                 }
@@ -54,16 +66,16 @@ struct AgentWorkspaceView: View {
                 Button {
                     Task { await coordinator.toggleAgentVoiceRecording() }
                 } label: {
-                    Label(isAgentListening ? "หยุดฟัง" : "พูดสั่งงาน", systemImage: isAgentListening ? "stop.circle.fill" : "mic.fill")
+                    Label(isAgentListening ? L10n.t("หยุดฟัง", "Stop") : L10n.t("พูดสั่งงาน", "Voice Command"), systemImage: isAgentListening ? "stop.circle.fill" : "mic.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(isAgentListening ? WipaTheme.statusRecording : WipaTheme.agentIcon)
 
-                TextField("เช่น \"สร้างนัดประชุมพรุ่งนี้ 14:00\" หรือ \"เพิ่มงานส่งรายงานภายในวันศุกร์\"", text: $commandInput)
+                TextField(L10n.t("เช่น \"สร้างนัดประชุมพรุ่งนี้ 14:00\" หรือ \"เพิ่มงานส่งรายงานภายในวันศุกร์\"", "e.g. \"Schedule meeting tomorrow at 2 PM\" or \"Add task to send report by Friday\""), text: $commandInput)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { submitCommand() }
 
-                Button("สั่งงาน") {
+                Button(L10n.t("สั่งงาน", "Run")) {
                     submitCommand()
                 }
                 .buttonStyle(.borderedProminent)

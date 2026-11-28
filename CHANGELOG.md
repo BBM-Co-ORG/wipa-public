@@ -4,6 +4,28 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+### Added
+- **Pro Quick Dictate Suite:**
+  - **Hold-to-Talk & Double-Tap Hands-Free Lock:** Hold Right `⌥` (configurable to `Fn`, Right `⌘`, Right `⌃`) to speak and release to paste, or double-tap to lock hands-free mode with combo-key safety guard.
+  - **App & Context-Aware Smart Tone + AI Prompt Mode:** Automatically detects active macOS app, window title, and text around cursor via Accessibility to adapt tone (Casual for LINE/Slack, Formal for Mail/Docs, Technical for IDEs/Terminals, Structured `AI Prompt` for interactive AI chats & agents).
+  - **Voice Command Mode (Voice Edit Selection):** Highlight text in any app and speak an edit instruction to transform and replace it in place.
+  - **Voice Snippets:** Multi-line template expansion with dynamic `{{date}}`, `{{time}}`, `{{weekday}}`, and `{{iso_date}}` variables (instant `<0.05s` exact match expansion).
+  - **Fast Polish Mode (`เร็วสุด ⚡`):** Sub-second local cleanup for short utterances + fast model routing with latency badges on dictation history cards.
+  - **Clipboard Preservation, `Esc` Cancel, Audio Earcons & Voice Auto-Submit:** Restores previous clipboard after `⌘V`, supports `Esc` cancel, plays gentle macOS earcons, and supports trailing `"ส่งเลย"` / `"send it"` auto-Enter submission.
+- **Meeting Intelligence Upgrades:**
+  - **System-Only Recording Mode & Live Audio Metering:** 3 aligned audio modes (`ไมค์+ในเครื่อง`, `ในเครื่อง`, `ไมค์`) with real-time RMS waveform metering for system audio.
+  - **Local Voiceprint Speaker Diarization:** Offline Pyannote 3.0 + TitaNet speaker diarization (`POST /v1/transcribe_diarized`) separating `Speaker 1, 2, 3...` across all recording modes.
+  - **Floating Meeting Mini-Bar:** Draggable Liquid Glass panel with auto-minimize main window, toggleable expand/collapse button, live slide thumbnail preview toast, and cancel recording with explicit confirmation.
+  - **3-Mode Slide Capture + Global Hotkey (`⌥S`):** Full Screen (hiding Wipa), Selected Window, and interactive Drag-to-Crop (`screencapture -i -x`), plus live thumbnail strip in the recording card.
+  - **Pluggable Slide OCR:** Supports **OpenThai OCR / Typhoon OCR** (Ollama / llama.cpp / vLLM OpenAI-compatible Vision API) with automatic fallback to **Apple Vision On-Device OCR**, feeding slide content into summaries, search, and `Ask Wipa`.
+  - **1-Click Speaker Rename & Click-to-Seek Audio:** Rename any speaker across the entire transcript and summary in 1 click, and click any transcript or slide timestamp to jump playback immediately.
+  - **1-Click Export & Follow-Up:** Copy for LINE/Slack, export Markdown with embedded slide assets to `~/Documents/WipaNotes`, draft follow-up emails in Apple Mail, and batch-send Action Items to Wipa Assistant.
+- **Full Bilingual Thai / English UI & Native macOS Menu Bar:**
+  - Live Thai / English interface switcher (`L10n`), bundled `en.lproj` + `th.lproj` and `CFBundleLocalizations` so native macOS system menus match cleanly with zero mixed languages.
+  - Complete macOS Top Menu Bar (`⌘,`, `⌘1–⌘5`, `⌘I`, `⌘⇧E`, `⌘⇧R`, `⌘⇧H`, `⌘?`), built-in **Quick Guide & Shortcuts sheet (`⌘?`)**, [docs/USER_GUIDE.md](docs/USER_GUIDE.md), and [docs/BACKLOG.md](docs/BACKLOG.md).
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

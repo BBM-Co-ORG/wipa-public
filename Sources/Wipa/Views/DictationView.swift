@@ -43,11 +43,14 @@ struct DictationView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("พิมพ์เสียงทันที")
+                    Text(L10n.t("พิมพ์เสียงทันที", "Quick Dictate"))
                         .font(.system(size: 22, weight: .semibold))
                         .kerning(-0.35)
                         .foregroundStyle(WipaTheme.textPrimary)
-                    Text("กด \(store.settings.dictationHotkey.symbolLabel) จากแอปใดก็ได้บน macOS พูดอย่างเป็นธรรมชาติแล้วให้วิภาเกลาคำพิมพ์ลงช่องอัตโนมัติ")
+                    Text(L10n.t(
+                        "กด \(store.settings.dictationHotkey.symbolLabel) หรือกดค้าง \(store.settings.holdToTalkKey.symbolLabel) จากแอปใดก็ได้บน macOS พูดอย่างเป็นธรรมชาติแล้วให้วิภาเกลาคำพิมพ์ลงช่องอัตโนมัติ",
+                        "Press \(store.settings.dictationHotkey.symbolLabel) or hold \(store.settings.holdToTalkKey.symbolLabel) in any macOS app — speak naturally and Wipa polishes & pastes automatically."
+                    ))
                         .font(.system(size: 12.5))
                         .foregroundStyle(WipaTheme.textSecondary)
                 }
@@ -56,6 +59,15 @@ struct DictationView: View {
                 Spacer(minLength: 8)
 
                 HStack(spacing: 8) {
+                    Picker("ความเร็ว", selection: $store.settings.dictationPolishSpeed) {
+                        ForEach(DictationPolishSpeed.allCases) { spd in
+                            Text(spd.shortName).tag(spd)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 105)
+                    .help("เร็วสุด ⚡: วางข้อความสั้นใน <0.1 วิ และใช้โมเดลเร็วสำหรับประโยคยาว")
+
                     Picker("สไตล์", selection: $store.settings.dictationStyle) {
                         ForEach(DictationStyle.allCases) { style in
                             Text(style.displayName).tag(style)
@@ -70,7 +82,7 @@ struct DictationView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 155)
+                    .frame(width: 145)
                 }
             }
         }
@@ -90,13 +102,21 @@ struct DictationView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(isDictating ? "กำลังฟัง..." : "พร้อมพิมพ์เสียง")
+                        Text(isDictating ? L10n.t("กำลังฟัง...", "Listening...") : L10n.t("พร้อมพิมพ์เสียง", "Ready to Dictate"))
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(WipaTheme.textPrimary)
                         if coordinator.isBusy {
                             ProgressView().controlSize(.small)
                         }
                         Spacer()
+                        if store.settings.holdToTalkKey != .disabled {
+                            WipaPillBadge(
+                                text: L10n.t("กดค้าง \(store.settings.holdToTalkKey.symbolLabel)", "Hold \(store.settings.holdToTalkKey.symbolLabel)"),
+                                icon: "hand.tap.fill",
+                                ink: WipaTheme.aiInk,
+                                tint: WipaTheme.aiSoft
+                            )
+                        }
                         WipaPillBadge(
                             text: store.settings.dictationHotkey.symbolLabel,
                             icon: "command",
@@ -106,8 +126,8 @@ struct DictationView: View {
                     }
 
                     Text(isDictating
-                         ? "พูดได้ตามธรรมชาติทั้งไทยและอังกฤษ กดปุ่มหยุดหรือ \(store.settings.dictationHotkey.symbolLabel) อีกครั้งเพื่อเกลาคำและพิมพ์ลงแอป"
-                         : "AI จะตัดคำฟุ่มเฟือย แก้ประโยคที่พูดเปลี่ยนใจ และใช้คำศัพท์ของคุณ (\(store.dictionary.filter(\.isEnabled).count) คำ)")
+                         ? L10n.t("พูดได้ตามธรรมชาติทั้งไทยและอังกฤษ กดปุ่มหยุดหรือ \(store.settings.dictationHotkey.symbolLabel) อีกครั้งเพื่อเกลาคำและพิมพ์ลงแอป", "Speak naturally in Thai or English. Stop or press \(store.settings.dictationHotkey.symbolLabel) again to polish and paste.")
+                         : L10n.t("AI จะตัดคำฟุ่มเฟือย แก้ประโยคที่พูดเปลี่ยนใจ และใช้คำศัพท์ของคุณ (\(store.dictionary.filter(\.isEnabled).count) คำ)", "AI removes fillers, fixes self-corrections, and applies your dictionary (\(store.dictionary.filter(\.isEnabled).count) terms)."))
                         .font(.system(size: 13.5))
                         .lineSpacing(4)
                         .foregroundStyle(WipaTheme.textSecondary)
@@ -128,10 +148,22 @@ struct DictationView: View {
                 }
             }
 
-            HStack {
-                Toggle("พิมพ์ลงแอปที่เปิดอยู่อัตโนมัติ (Auto-Paste ⌘V)", isOn: $store.settings.autoPasteEnabled)
-                Spacer()
-                Toggle("แสดงแถบลอยขณะอัดเสียง (Floating HUD)", isOn: $store.settings.showFloatingHUD)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 14) {
+                    Toggle(L10n.t("Auto-Paste (⌘V)", "Auto-Paste (⌘V)"), isOn: $store.settings.autoPasteEnabled)
+                    Toggle(L10n.t("คืน Clipboard เดิม", "Preserve Clipboard"), isOn: $store.settings.preserveClipboardOnAutoPaste)
+                        .disabled(!store.settings.autoPasteEnabled)
+                    Toggle(L10n.t("Smart Tone ตามแอป", "App-Aware Smart Tone"), isOn: $store.settings.enableContextAwareness)
+                    Spacer()
+                    Toggle(L10n.t("แถบลอย HUD", "Floating HUD"), isOn: $store.settings.showFloatingHUD)
+                }
+                HStack(spacing: 14) {
+                    Toggle(L10n.t("สั่งแก้ข้อความที่คลุม", "Voice Edit Selection"), isOn: $store.settings.enableVoiceCommandMode)
+                    Toggle(L10n.t("พูด \"ส่งเลย\" ท้ายประโยคเพื่อกด Enter", "Say \"send it\" to Auto-Enter"), isOn: $store.settings.enableVoiceAutoSubmit)
+                        .disabled(!store.settings.autoPasteEnabled)
+                    Toggle(L10n.t("เสียงสัญญาณ", "Sound Earcons"), isOn: $store.settings.enableSoundFeedback)
+                    Spacer()
+                }
             }
             .font(.system(size: 12))
             .foregroundStyle(WipaTheme.textSecondary)
@@ -232,8 +264,24 @@ struct DictationView: View {
         let isExpanded = expandedRawIDs.contains(item.id)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
+                if item.isVoiceCommandEdit {
+                    WipaPillBadge(
+                        text: "สั่งแก้ข้อความ",
+                        icon: "wand.and.stars",
+                        ink: WipaTheme.aiInk,
+                        tint: WipaTheme.aiSoft
+                    )
+                }
+                if let app = item.targetAppName, !app.isEmpty {
+                    WipaPillBadge(
+                        text: app,
+                        icon: "macwindow",
+                        ink: WipaTheme.aiInk,
+                        tint: WipaTheme.aiSoft
+                    )
+                }
                 WipaPillBadge(
-                    text: item.style.displayName,
+                    text: item.style.shortName,
                     icon: "sparkles",
                     ink: WipaTheme.dictationInk,
                     tint: WipaTheme.dictationSoft
@@ -247,6 +295,11 @@ struct DictationView: View {
                         ink: WipaTheme.statusReady,
                         tint: WipaTheme.statusReadySoft
                     )
+                }
+                if let latency = item.polishLatencySeconds {
+                    Text(latency < 0.2 ? "⚡ \(String(format: "%.2f", latency)) วิ" : "\(String(format: "%.1f", latency)) วิ")
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(latency < 0.5 ? WipaTheme.statusReady : WipaTheme.textTertiary)
                 }
                 Spacer()
                 Text(item.createdAt, style: .time)

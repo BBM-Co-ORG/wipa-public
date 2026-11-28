@@ -68,6 +68,7 @@ struct FloatingHUDView: View {
     @ObservedObject var store = WipaStore.shared
     @ObservedObject var recorder = AudioRecorderService.shared
     @ObservedObject var openThai = OpenThaiStreamingService.shared
+    @ObservedObject var coordinator = WipaCoordinator.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -88,7 +89,24 @@ struct FloatingHUDView: View {
 
             if isRecordingMode {
                 MiniWaveformView(level: store.hudLevel, tint: accentColor)
-                    .frame(width: 44, height: 22)
+                    .frame(width: 40, height: 22)
+
+                Button {
+                    Task {
+                        await WipaCoordinator.shared.cancelActiveVoiceRecording()
+                    }
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(width: 26, height: 26)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color(nsColor: NSColor(hex: 0xCBD5E1)))
+                    }
+                }
+                .buttonStyle(.plain)
+                .help("ยกเลิก (Esc)")
 
                 Button {
                     Task {
@@ -154,7 +172,10 @@ struct FloatingHUDView: View {
 
     private var accentColor: Color {
         switch store.hudMode {
-        case .recordingDictation: return WipaTheme.prismCyan
+        case .recordingDictation:
+            return coordinator.isVoiceCommandEditActive
+                ? Color(nsColor: NSColor(hex: 0xA78BFA))
+                : WipaTheme.prismCyan
         case .recordingAgent: return Color(nsColor: NSColor(hex: 0xFBBF24))
         case .processing: return Color(nsColor: NSColor(hex: 0xA78BFA))
         case .completed: return Color(nsColor: NSColor(hex: 0x34D399))
@@ -176,8 +197,19 @@ struct FloatingHUDView: View {
     private var statusEmblem: some View {
         switch store.hudMode {
         case .recordingDictation:
-            WipaLogoView(size: 32)
-                .shadow(color: WipaTheme.prismCyan.opacity(0.45), radius: 6)
+            if coordinator.isVoiceCommandEditActive {
+                ZStack {
+                    Circle()
+                        .fill(LinearGradient(colors: [Color(nsColor: NSColor(hex: 0x8B5CF6)), Color(nsColor: NSColor(hex: 0x6366F1))], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 32, height: 32)
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            } else {
+                WipaLogoView(size: 32)
+                    .shadow(color: WipaTheme.prismCyan.opacity(0.45), radius: 6)
+            }
         case .recordingAgent:
             ZStack {
                 Circle()
@@ -209,8 +241,17 @@ struct FloatingHUDView: View {
 
     private var primaryTitle: String {
         switch store.hudMode {
-        case .recordingDictation: return "วิภากำลังฟัง..."
-        case .recordingAgent: return "ผู้ช่วยวิภากำลังฟังคำสั่ง..."
+        case .recordingDictation:
+            let ctx = coordinator.activeDictationContext
+            if coordinator.isVoiceCommandEditActive {
+                return L10n.t("สั่งแก้ข้อความที่คลุม (\(ctx.selectedText.count) ตัวอักษร)", "Voice Edit Selection (\(ctx.selectedText.count) chars)")
+            }
+            let resolved = ctx.effectiveStyle(for: store.settings.dictationStyle)
+            if !ctx.appName.isEmpty && ctx.appName != "Wipa" {
+                return L10n.t("กำลังฟัง • \(ctx.appName) (\(resolved.shortName))", "Listening • \(ctx.appName) (\(resolved.shortName))")
+            }
+            return L10n.t("วิภากำลังฟัง (\(resolved.shortName))...", "Wipa Listening (\(resolved.shortName))...")
+        case .recordingAgent: return L10n.t("ผู้ช่วยวิภากำลังฟังคำสั่ง...", "Wipa Assistant Listening...")
         case .processing(let msg): return msg
         case .completed(let msg): return msg
         case .error(let msg): return msg
@@ -223,11 +264,23 @@ struct FloatingHUDView: View {
             return openThai.liveTranscript
         }
         switch store.hudMode {
-        case .recordingDictation: return "กด \(store.settings.dictationHotkey.symbolLabel) อีกครั้งเพื่อพิมพ์ข้อความ"
-        case .recordingAgent: return "กด \(store.settings.agentHotkey.symbolLabel) อีกครั้งเพื่อส่งคำสั่ง"
-        case .processing: return "โหมด \(store.settings.provider.shortName)"
-        case .completed: return "พร้อมใช้งานต่อ"
-        case .error: return "ตรวจสอบสิทธิ์หรือการตั้งค่าใน Wipa"
+        case .recordingDictation:
+            if coordinator.isVoiceCommandEditActive {
+                return coordinator.activeDictationTriggerIsHold
+                    ? L10n.t("พูดคำสั่งแก้ข้อความ แล้วปล่อย \(store.settings.holdToTalkKey.symbolLabel) • Esc ยกเลิก", "Speak edit instruction, release \(store.settings.holdToTalkKey.symbolLabel) • Esc Cancel")
+                    : L10n.t("พูดคำสั่ง เช่น แปลอังกฤษ / ทำให้สุภาพ • Esc ยกเลิก", "Speak command e.g. translate / make polite • Esc Cancel")
+            }
+            if coordinator.activeDictationTriggerIsHold {
+                return L10n.t("ปล่อย \(store.settings.holdToTalkKey.symbolLabel) เพื่อพิมพ์ทันที • Esc ยกเลิก", "Release \(store.settings.holdToTalkKey.symbolLabel) to paste • Esc Cancel")
+            }
+            if coordinator.activeDictationIsHandsFreeLocked {
+                return L10n.t("ล็อกแฮนด์ฟรี — แตะ \(store.settings.holdToTalkKey.symbolLabel) เพื่อพิมพ์ • Esc ยกเลิก", "Hands-free locked — tap \(store.settings.holdToTalkKey.symbolLabel) to paste • Esc Cancel")
+            }
+            return L10n.t("กด \(store.settings.dictationHotkey.symbolLabel) พิมพ์ • Esc ยกเลิก", "Press \(store.settings.dictationHotkey.symbolLabel) to paste • Esc Cancel")
+        case .recordingAgent: return L10n.t("กด \(store.settings.agentHotkey.symbolLabel) ส่งคำสั่ง • Esc ยกเลิก", "Press \(store.settings.agentHotkey.symbolLabel) to run • Esc Cancel")
+        case .processing: return L10n.t("โหมด \(store.settings.provider.shortName)", "Mode: \(store.settings.provider.shortName)")
+        case .completed: return L10n.t("พร้อมใช้งานต่อ", "Ready")
+        case .error: return L10n.t("ตรวจสอบสิทธิ์หรือการตั้งค่าใน Wipa", "Check permissions or Settings in Wipa")
         case .idle: return ""
         }
     }

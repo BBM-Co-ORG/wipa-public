@@ -4,20 +4,64 @@ import AppKit
 struct DictionaryView: View {
     @ObservedObject var store = WipaStore.shared
 
+    enum VocabTab: String, CaseIterable, Identifiable {
+        case dictionary = "dictionary"
+        case snippets = "snippets"
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .dictionary: return L10n.t("พจนานุกรมคำเฉพาะ", "Personal Dictionary")
+            case .snippets: return L10n.t("Voice Snippets (ข้อความสำเร็จรูป)", "Voice Snippets")
+            }
+        }
+    }
+
+    @State private var selectedTab: VocabTab = .dictionary
     @State private var spokenTerm: String = ""
     @State private var replacement: String = ""
     @State private var note: String = ""
 
+    @State private var snippetTrigger: String = ""
+    @State private var snippetExpansion: String = ""
+    @State private var snippetNote: String = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("พจนานุกรมคำเฉพาะ (Personal Dictionary)")
-                    .font(.title2.bold())
-                Text("เพิ่มชื่อคน ชื่อโปรเจกต์ หรือศัพท์เทคนิค เพื่อให้ Wipa สะกดตรงใจทั้งตอนพิมพ์ด้วยเสียงและถอดเทปประชุม")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(selectedTab == .dictionary
+                         ? L10n.t("พจนานุกรมคำเฉพาะ (Personal Dictionary)", "Personal Dictionary")
+                         : L10n.t("Voice Snippets (พูดคีย์เวิร์ด -> แทรกข้อความสำเร็จรูป)", "Voice Snippets (Trigger -> Template Expansion)"))
+                        .font(.title2.bold())
+                    Text(selectedTab == .dictionary
+                         ? L10n.t("เพิ่มชื่อคน ชื่อโปรเจกต์ หรือศัพท์เทคนิค เพื่อให้ Wipa สะกดตรงใจทั้งตอนพิมพ์ด้วยเสียงและถอดเทปประชุม", "Add names, project terms, or technical vocabulary so Wipa spells them accurately in dictation and meetings.")
+                         : L10n.t("พูดวลีสั้นๆ เช่น \"ลงท้ายอีเมล\" หรือ \"ลิงก์นัดประชุม\" เพื่อขยายเป็นข้อความหลายบรรทัดทันที (รองรับ {{date}}, {{time}}, {{weekday}})", "Say a short trigger phrase to expand multi-line text instantly (supports {{date}}, {{time}}, {{weekday}}, {{iso_date}})."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Picker(L10n.t("หมวดหมู่", "Category"), selection: $selectedTab) {
+                    ForEach(VocabTab.allCases) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 340)
             }
 
+            if selectedTab == .dictionary {
+                dictionaryTabBody
+            } else {
+                snippetsTabBody
+            }
+        }
+        .padding(24)
+    }
+
+    private var dictionaryTabBody: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 TextField("คำที่ได้ยิน (เช่น วิภา)", text: $spokenTerm)
                     .textFieldStyle(.roundedBorder)
@@ -66,7 +110,105 @@ struct DictionaryView: View {
             .listStyle(.inset)
             .scrollContentBackground(.hidden)
         }
-        .padding(24)
+    }
+
+    private var snippetsTabBody: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    TextField("วลีที่พูด (เช่น ลิงก์นัดประชุม, ที่อยู่บริษัท)", text: $snippetTrigger)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("หมายเหตุ (ไม่บังคับ)", text: $snippetNote)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text("ข้อความที่จะแทรก (รองรับหลายบรรทัด)")
+                            .font(.caption.bold())
+                            .foregroundStyle(WipaTheme.textSecondary)
+                        Spacer()
+                        ForEach(["{{date}}", "{{time}}", "{{weekday}}", "{{iso_date}}"], id: \.self) { token in
+                            Button("+ \(token)") {
+                                snippetExpansion += token
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                    }
+
+                    TextEditor(text: $snippetExpansion)
+                        .font(.system(size: 13))
+                        .frame(height: 82)
+                        .padding(6)
+                        .background(WipaTheme.subtle)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(WipaTheme.borderHairline, lineWidth: 1)
+                        )
+                }
+
+                HStack {
+                    if !snippetExpansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("ตัวอย่าง: \(store.expandSnippetTemplate(snippetExpansion).replacingOccurrences(of: "\n", with: " ↵ "))")
+                            .font(.caption2)
+                            .foregroundStyle(WipaTheme.textTertiary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Button("เพิ่ม Voice Snippet") {
+                        addSnippet()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(
+                        snippetTrigger.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || snippetExpansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    )
+                }
+            }
+            .wipaCard(cornerRadius: 14, padding: 14)
+
+            List {
+                ForEach($store.snippets) { $snippet in
+                    HStack(alignment: .top, spacing: 12) {
+                        Toggle("", isOn: $snippet.isEnabled)
+                            .labelsHidden()
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) {
+                                WipaPillBadge(
+                                    text: snippet.triggerPhrase,
+                                    icon: "text.badge.star",
+                                    ink: WipaTheme.aiInk,
+                                    tint: WipaTheme.aiSoft
+                                )
+                                if !snippet.note.isEmpty {
+                                    Text(snippet.note)
+                                        .font(.caption)
+                                        .foregroundStyle(WipaTheme.textSecondary)
+                                }
+                            }
+                            Text(snippet.expansion)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(WipaTheme.textPrimary)
+                                .lineLimit(4)
+                        }
+                        Spacer()
+                        Button(role: .destructive) {
+                            store.snippets.removeAll { $0.id == snippet.id }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
+        }
     }
 
     private func addEntry() {
@@ -80,6 +222,18 @@ struct DictionaryView: View {
         replacement = ""
         note = ""
     }
+
+    private func addSnippet() {
+        let snippet = VoiceSnippet(
+            triggerPhrase: snippetTrigger.trimmingCharacters(in: .whitespacesAndNewlines),
+            expansion: snippetExpansion.trimmingCharacters(in: .whitespacesAndNewlines),
+            note: snippetNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        store.snippets.insert(snippet, at: 0)
+        snippetTrigger = ""
+        snippetExpansion = ""
+        snippetNote = ""
+    }
 }
 
 struct SettingsView: View {
@@ -90,24 +244,61 @@ struct SettingsView: View {
     @ObservedObject var openThai = OpenThaiStreamingService.shared
     @ObservedObject var localCLI = LocalCLIService.shared
     @ObservedObject var systemCapture = SystemMeetingCaptureService.shared
+    @ObservedObject var slideOCR = SlideOCRService.shared
     @ObservedObject var logger = WipaLogger.shared
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("ตั้งค่า Wipa & สิทธิ์ระบบ macOS")
+                Text(L10n.t("ตั้งค่า Wipa & สิทธิ์ระบบ macOS", "Wipa Settings & macOS Permissions"))
                     .font(.system(size: 22, weight: .semibold))
                     .kerning(-0.35)
                     .foregroundStyle(WipaTheme.textPrimary)
 
-                // Appearance & Liquid Glass Finish
-                settingsCard(title: "ธีมหน้าจอ & ผิวกระจก (Liquid Glass)", icon: store.settings.appearance.icon) {
+                // Appearance, Language & Liquid Glass Finish
+                settingsCard(title: L10n.t("ภาษา ธีมหน้าจอ & ผิวกระจก (Language & Liquid Glass)", "Language, Appearance & Liquid Glass"), icon: store.settings.appearance.icon) {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("โหมดสี")
+                            Text(L10n.t("ภาษาของแอปและเมนู (App & Menu Language)", "App & Menu Language"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(WipaTheme.textSecondary)
-                            Picker("โหมดแสดงผล", selection: $store.settings.appearance) {
+                            Picker(L10n.t("ภาษาของแอป", "App Language"), selection: $store.settings.appLanguage) {
+                                ForEach(AppLanguage.allCases) { lang in
+                                    Text(lang.displayName).tag(lang)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+
+                            if L10n.needsRestartForSystemMenus {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                                        .foregroundStyle(WipaTheme.dictationInk)
+                                    Text(L10n.t(
+                                        "รีสตาร์ท Wipa เพื่อให้เมนูระบบ macOS (แก้ไข/หน้าต่าง/เกี่ยวกับ) เปลี่ยนเป็นภาษาไทยครบ 100%",
+                                        "Restart Wipa so all macOS system menus (Edit / Window / About) match English 100%."
+                                    ))
+                                        .font(.caption)
+                                        .foregroundStyle(WipaTheme.textSecondary)
+                                    Spacer()
+                                    Button(L10n.t("รีสตาร์ทตอนนี้", "Restart Now")) {
+                                        L10n.relaunchApp()
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(WipaTheme.prismCobalt)
+                                    .controlSize(.mini)
+                                }
+                                .padding(8)
+                                .background(WipaTheme.dictationSoft)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(L10n.t("โหมดสี", "Appearance"))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(WipaTheme.textSecondary)
+                            Picker(L10n.t("โหมดแสดงผล", "Appearance"), selection: $store.settings.appearance) {
                                 ForEach(AppAppearance.allCases) { mode in
                                     Text(mode.displayName).tag(mode)
                                 }
@@ -117,10 +308,10 @@ struct SettingsView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("ระดับความใสและเงาแก้ว (Glass Finish)")
+                            Text(L10n.t("ระดับความใสและเงาแก้ว (Glass Finish)", "Glass Finish"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(WipaTheme.textSecondary)
-                            Picker("ผิวกระจก", selection: $store.settings.glassFinish) {
+                            Picker(L10n.t("ผิวกระจก", "Glass Finish"), selection: $store.settings.glassFinish) {
                                 ForEach(GlassFinish.allCases) { finish in
                                     Text(finish.displayName).tag(finish)
                                 }
@@ -129,14 +320,17 @@ struct SettingsView: View {
                             .labelsHidden()
                         }
 
-                        Text("เลือกความใสของกระจก Liquid Glass ได้ 3 ระดับ (Quiet Glass สบายตาสุด • Liquid Gloss สมดุลใสเงา • Prism Crystal ใสและแสงปริซึมจัดเต็ม)")
+                        Text(L10n.t(
+                            "สลับภาษาไทย-อังกฤษได้ทันทีทั้งเมนูด้านบนและหน้าจอแอป และเลือกความใสของกระจก Liquid Glass ได้ 3 ระดับ",
+                            "Switch Thai & English live across both the macOS Menu Bar and app interface, and pick from 3 Liquid Glass finishes."
+                        ))
                             .font(.caption)
                             .foregroundStyle(WipaTheme.textSecondary)
                     }
                 }
 
                 // AI Provider (LLM)
-                settingsCard(title: "ตัวประมวลผล AI — เกลาคำ / สรุปประชุม / AI Agent", icon: "sparkles") {
+                settingsCard(title: L10n.t("ตัวประมวลผล AI — เกลาคำ / สรุปประชุม / AI Agent", "AI Provider — Polishing / Summaries / Assistant"), icon: "sparkles") {
                     Picker("โหมด AI (LLM)", selection: $store.settings.provider) {
                         ForEach(AIProvider.allCases) { provider in
                             Text(provider.displayName).tag(provider)
@@ -266,7 +460,7 @@ struct SettingsView: View {
                 }
 
                 // ASR Streaming Engine (OpenThai 2.0 ASR Streaming)
-                settingsCard(title: "เครื่องยนต์ถอดเสียง (ASR) — รองรับ OpenThai 2.0 ASR Streaming", icon: "waveform") {
+                settingsCard(title: L10n.t("เครื่องยนต์ถอดเสียง (ASR) — รองรับ OpenThai 2.0 ASR Streaming", "Speech-to-Text Engine (ASR) — OpenThai 2.0 Streaming"), icon: "waveform") {
                     Picker("ตัวถอดเสียง (Speech-to-Text)", selection: $store.settings.asrEngine) {
                         ForEach(ASREngine.allCases) { engine in
                             Text(engine.displayName).tag(engine)
@@ -296,6 +490,32 @@ struct SettingsView: View {
                             ForEach(OpenThaiLatencyProfile.allCases) { p in
                                 Text(p.displayName).tag(p)
                             }
+                        }
+
+                        Divider()
+
+                        Toggle("แยกผู้พูดอัตโนมัติด้วยโทนเสียง (Local Speaker Diarization — Pyannote + TitaNet)", isOn: $store.settings.enableSpeakerDiarization)
+                            .font(.caption.bold())
+
+                        HStack {
+                            Circle()
+                                .fill(openThai.diarizationReady ? WipaTheme.statusReady : WipaTheme.agentIcon)
+                                .frame(width: 7, height: 7)
+                            Text(openThai.diarizationReady
+                                 ? "Speaker Diarization พร้อมใช้งาน (แยก Speaker 1, 2, 3... จากโทนเสียงจริงออฟไลน์)"
+                                 : "ยังไม่พบโมเดล Diarization (รัน scripts/setup-openthai-asr.sh)")
+                                .font(.caption2)
+                                .foregroundStyle(WipaTheme.textSecondary)
+                            Spacer()
+                            Picker("จำนวนผู้พูด", selection: $store.settings.diarizationExpectedSpeakers) {
+                                Text("อัตโนมัติ").tag(0)
+                                Text("2 คน").tag(2)
+                                Text("3 คน").tag(3)
+                                Text("4 คน").tag(4)
+                                Text("5 คน").tag(5)
+                            }
+                            .frame(width: 155)
+                            .disabled(!store.settings.enableSpeakerDiarization)
                         }
 
                         HStack(spacing: 10) {
@@ -346,8 +566,76 @@ struct SettingsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
 
+                // Slide OCR Engine (OpenThai OCR / Typhoon OCR + Apple Vision)
+                settingsCard(title: L10n.t("เครื่องยนต์อ่านข้อความบนสไลด์ (Slide OCR — OpenThai OCR / Apple Vision)", "Slide OCR Engine (OpenThai OCR / Typhoon OCR / Apple Vision)"), icon: "text.viewfinder") {
+                    Picker("ตัวอ่านสไลด์ (OCR Engine)", selection: $store.settings.slideOCREngine) {
+                        ForEach(SlideOCREngine.allCases) { engine in
+                            Text(engine.displayName).tag(engine)
+                        }
+                    }
+
+                    if store.settings.slideOCREngine != .appleVision {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Circle()
+                                    .fill(slideOCR.isServerReachable ? WipaTheme.statusReady : WipaTheme.agentIcon)
+                                    .frame(width: 8, height: 8)
+                                Text(slideOCR.lastStatusNote.isEmpty
+                                     ? "รองรับ OpenThai2.0/2.1-OCR-Markdown หรือ Typhoon OCR ผ่าน Ollama / llama.cpp / vLLM (สลับไป Apple Vision อัตโนมัติหากปิดเซิร์ฟเวอร์)"
+                                     : slideOCR.lastStatusNote)
+                                    .font(.caption)
+                                    .foregroundStyle(WipaTheme.textSecondary)
+                                Spacer()
+                                Button("ทดสอบ OCR Server") {
+                                    Task { _ = await slideOCR.checkServer(settings: store.settings) }
+                                }
+                                .controlSize(.small)
+                            }
+
+                            TextField("OpenAI-Compatible Vision URL (Ollama: http://127.0.0.1:11434/v1)", text: $store.settings.openThaiOCRBaseURL)
+                                .textFieldStyle(.roundedBorder)
+
+                            HStack {
+                                TextField("ชื่อโมเดล OCR (เช่น iapp/openthai2.0-ocr-markdown)", text: $store.settings.openThaiOCRModel)
+                                    .textFieldStyle(.roundedBorder)
+                                Menu("เลือกโมเดลแนะนำ") {
+                                    Button("iapp/openthai2.0-ocr-markdown (OpenThai OCR 2.0)") {
+                                        store.settings.openThaiOCRModel = "iapp/openthai2.0-ocr-markdown"
+                                    }
+                                    Button("iapp/openthai2.1-ocr-markdown (OpenThai OCR 2.1)") {
+                                        store.settings.openThaiOCRModel = "iapp/openthai2.1-ocr-markdown"
+                                    }
+                                    Button("scb10x/typhoon-ocr-7b (Typhoon OCR Ollama)") {
+                                        store.settings.openThaiOCRModel = "scb10x/typhoon-ocr-7b"
+                                    }
+                                    Button("typhoon-ai/typhoon-ocr1.5-2b (Typhoon OCR 1.5)") {
+                                        store.settings.openThaiOCRModel = "typhoon-ai/typhoon-ocr1.5-2b"
+                                    }
+                                    if !slideOCR.availableOCRModels.isEmpty {
+                                        Divider()
+                                        ForEach(slideOCR.availableOCRModels, id: \.self) { m in
+                                            Button(m) { store.settings.openThaiOCRModel = m }
+                                        }
+                                    }
+                                }
+                                .controlSize(.small)
+                            }
+
+                            SecureField("API Key (เว้นว่างได้สำหรับ Local Ollama / llama-server)", text: $store.settings.openThaiOCRAPIKey)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                        .padding(12)
+                        .background(Color.secondary.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    } else {
+                        Text("Apple Vision On-Device ทำงานออฟไลน์ทันทีบน macOS รองรับภาษาไทยและอังกฤษโดยไม่ต้องติดตั้งโมเดลเพิ่ม")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 // macOS Permissions
-                settingsCard(title: "สิทธิ์ฮาร์ดแวร์และระบบ macOS", icon: "lock.shield.fill") {
+                settingsCard(title: L10n.t("สิทธิ์ฮาร์ดแวร์และระบบ macOS", "macOS Permissions & Global Hotkeys"), icon: "lock.shield.fill") {
                     permissionRow(
                         title: "ไมโครโฟน (Microphone)",
                         granted: recorder.microphoneAuthorized,
@@ -385,7 +673,7 @@ struct SettingsView: View {
                     HStack {
                         Label(
                             hotkeys.isHotkeyRegistered
-                                ? "คีย์ลัดทั่วระบบพร้อมใช้งาน: \(store.settings.dictationHotkey.symbolLabel) (พิมพ์เสียง) และ \(store.settings.agentHotkey.symbolLabel) (ผู้ช่วย)"
+                                ? "คีย์ลัดทั่วระบบพร้อมใช้: \(store.settings.dictationHotkey.symbolLabel) พิมพ์ • \(store.settings.agentHotkey.symbolLabel) ผู้ช่วย • \(store.settings.slideCaptureHotkey.symbolLabel) สไลด์"
                                 : "คีย์ลัดบางตัวชนกับแอปอื่น กรุณาเปลี่ยนปุ่มด้านล่าง",
                             systemImage: hotkeys.isHotkeyRegistered ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
                         )
@@ -399,7 +687,8 @@ struct SettingsView: View {
                             systemCapture.refreshPermissionStatus()
                             hotkeys.registerHotkeys(
                                 dictationPreset: store.settings.dictationHotkey,
-                                agentPreset: store.settings.agentHotkey
+                                agentPreset: store.settings.agentHotkey,
+                                slidePreset: store.settings.slideCaptureHotkey
                             )
                         }
                         .controlSize(.small)
@@ -428,7 +717,43 @@ struct SettingsView: View {
                             }
                             .labelsHidden()
                         }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("คีย์ลัดเก็บสไลด์")
+                                .font(.caption.bold())
+                                .foregroundStyle(WipaTheme.textSecondary)
+                            Picker("คีย์ลัดเก็บสไลด์", selection: $store.settings.slideCaptureHotkey) {
+                                ForEach(SlideHotkeyPreset.allCases) { p in
+                                    Text(p.displayName).tag(p)
+                                }
+                            }
+                            .labelsHidden()
+                        }
                     }
+
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("ปุ่ม Hold-to-Talk (กดค้างพูด ปล่อยแล้วพิมพ์)")
+                                .font(.caption.bold())
+                                .foregroundStyle(WipaTheme.textSecondary)
+                            Picker("ปุ่ม Hold-to-Talk", selection: $store.settings.holdToTalkKey) {
+                                ForEach(HoldToTalkKeyPreset.allCases) { p in
+                                    Text(p.displayName).tag(p)
+                                }
+                            }
+                            .labelsHidden()
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("โหมดแฮนด์ฟรี")
+                                .font(.caption.bold())
+                                .foregroundStyle(WipaTheme.textSecondary)
+                            Toggle("แตะปุ่ม Hold-to-Talk 2 ที เพื่อล็อกพูดแบบแฮนด์ฟรี", isOn: $store.settings.enableDoubleTapHandsFree)
+                                .font(.caption)
+                                .disabled(store.settings.holdToTalkKey == .disabled)
+                        }
+                    }
+
+                    Toggle("ย่อหน้าต่าง Wipa เป็นแถบลอยอัตโนมัติเมื่อเริ่มอัดเสียงประชุม (มองเห็นสไลด์เต็มจอ)", isOn: $store.settings.autoMinimizeOnMeetingRecord)
+                        .font(.caption)
 
                     if let warning = hotkeys.hotkeyWarningMessage {
                         Text(warning)
@@ -448,7 +773,7 @@ struct SettingsView: View {
                 }
 
                 // Agent & Server Integrations
-                settingsCard(title: "การเชื่อมต่อ AI Agent & Automation (รองรับต่อ Server ภายหลัง)", icon: "network") {
+                settingsCard(title: L10n.t("การเชื่อมต่อ AI Agent & Automation (รองรับต่อ Server ภายหลัง)", "AI Agent & Automation Integrations"), icon: "network") {
                     VStack(alignment: .leading, spacing: 10) {
                         TextField("โฟลเดอร์บันทึกไฟล์โน้ต Markdown", text: $store.settings.workspaceNotesPath)
                             .textFieldStyle(.roundedBorder)
@@ -463,7 +788,7 @@ struct SettingsView: View {
                 }
 
                 // Diagnostic Logs Viewer
-                settingsCard(title: "บันทึกการทำงานของระบบ (Diagnostic Log)", icon: "doc.text.magnifyingglass") {
+                settingsCard(title: L10n.t("บันทึกการทำงานของระบบ (Diagnostic Log)", "System Diagnostic Log"), icon: "doc.text.magnifyingglass") {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
                             Text(logger.logFileURL.path)

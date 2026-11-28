@@ -6,22 +6,34 @@ struct MeetingsView: View {
     @ObservedObject var store = WipaStore.shared
     @ObservedObject var recorder = AudioRecorderService.shared
     @ObservedObject var systemCapture = SystemMeetingCaptureService.shared
+    @ObservedObject var slideOCR = SlideOCRService.shared
     @ObservedObject var coordinator = WipaCoordinator.shared
 
-    @State private var newMeetingTitle: String = ""
-    @State private var selectedTemplate: SummaryTemplate = .meetingNotes
     @State private var selectedAudioSource: MeetingAudioSource = .micAndSystem
     @State private var searchQuery: String = ""
     @State private var detailTab: MeetingDetailTab = .summary
     @State private var askInput: String = ""
+    @State private var showCancelRecordingConfirm: Bool = false
+    @State private var speakerToRename: String? = nil
+    @State private var speakerRenameDraft: String = ""
 
     enum MeetingDetailTab: String, CaseIterable, Identifiable {
-        case summary = "สรุป & Action"
-        case transcript = "ถอดเทป"
-        case slides = "สไลด์"
-        case mindMap = "Mind Map"
-        case ask = "Ask Wipa"
+        case summary = "summary"
+        case transcript = "transcript"
+        case slides = "slides"
+        case mindMap = "mind_map"
+        case ask = "ask"
         var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .summary: return L10n.t("สรุป & Action", "Summary & Actions")
+            case .transcript: return L10n.t("ถอดเทป", "Transcript")
+            case .slides: return L10n.t("สไลด์", "Slides")
+            case .mindMap: return "Mind Map"
+            case .ask: return "Ask Wipa"
+            }
+        }
     }
 
     private var filteredMeetings: [MeetingRecording] {
@@ -31,7 +43,8 @@ struct MeetingsView: View {
         return store.meetings.filter { m in
             m.title.localizedCaseInsensitiveContains(searchQuery) ||
             m.fullTranscriptText.localizedCaseInsensitiveContains(searchQuery) ||
-            (m.summary?.overview.localizedCaseInsensitiveContains(searchQuery) ?? false)
+            (m.summary?.overview.localizedCaseInsensitiveContains(searchQuery) ?? false) ||
+            m.slides.contains { $0.ocrText.localizedCaseInsensitiveContains(searchQuery) || $0.caption.localizedCaseInsensitiveContains(searchQuery) }
         }
     }
 
@@ -78,80 +91,140 @@ struct MeetingsView: View {
                 )
                 .frame(maxHeight: .infinity)
             } else {
-                List(filteredMeetings, selection: $store.selectedMeetingID) { meeting in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(meeting.title)
-                                .font(.headline)
-                                .lineLimit(1)
-                            Spacer()
-                            if meeting.isProcessing {
-                                ProgressView().controlSize(.mini)
-                            }
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(filteredMeetings) { meeting in
+                            meetingRowCard(meeting)
                         }
-                        HStack(spacing: 8) {
-                            Text(meeting.createdAt, style: .date)
-                            if meeting.durationSeconds > 0 {
-                                Text("• \(formatDuration(meeting.durationSeconds))")
-                            }
-                            if meeting.audioSource == .micAndSystem {
-                                Text("• ไร้บอท")
-                                    .foregroundStyle(.cyan)
-                            }
-                            if !meeting.slides.isEmpty {
-                                Text("• \(meeting.slides.count) สไลด์")
-                                    .foregroundStyle(.purple)
-                            }
-                            if let count = meeting.summary?.actionItems.count, count > 0 {
-                                Text("• \(count) งาน")
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, 4)
-                    .tag(meeting.id)
-                    .contextMenu {
-                        Button("ลบรายการ", role: .destructive) {
-                            store.deleteMeeting(meeting)
-                        }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                }
+            }
+        }
+    }
+
+    private func meetingRowCard(_ meeting: MeetingRecording) -> some View {
+        let isSelected = store.selectedMeetingID == meeting.id
+        return Button {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                store.selectedMeetingID = meeting.id
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(meeting.title)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(WipaTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    if meeting.isProcessing {
+                        ProgressView().controlSize(.mini)
                     }
                 }
-                .scrollContentBackground(.hidden)
+                HStack(spacing: 6) {
+                    Text(meeting.createdAt, style: .date)
+                    if meeting.durationSeconds > 0 {
+                        Text("• \(formatDuration(meeting.durationSeconds))")
+                            .monospacedDigit()
+                    }
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(WipaTheme.textSecondary)
+
+                HStack(spacing: 5) {
+                    if meeting.audioSource == .micAndSystem {
+                        WipaPillBadge(text: "ไมค์+ในเครื่อง", ink: WipaTheme.dictationInk, tint: WipaTheme.dictationSoft)
+                    } else if meeting.audioSource == .systemOnly {
+                        WipaPillBadge(text: "เสียงในเครื่อง", ink: WipaTheme.aiInk, tint: WipaTheme.aiSoft)
+                    }
+                    if !meeting.slides.isEmpty {
+                        WipaPillBadge(text: "\(meeting.slides.count) สไลด์", ink: WipaTheme.meetingsInk, tint: WipaTheme.meetingsSoft)
+                    }
+                    if let count = meeting.summary?.actionItems.count, count > 0 {
+                        WipaPillBadge(text: "\(count) งาน", ink: WipaTheme.agentInk, tint: WipaTheme.agentSoft)
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Group {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [WipaTheme.prismCyan.opacity(0.18), WipaTheme.prismCobalt.opacity(0.16)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(WipaTheme.dictationInk.opacity(0.36), lineWidth: 1.1)
+                            )
+                    } else {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(WipaTheme.cardSurfaceTint(for: store.settings.glassFinish, isHero: false))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(WipaTheme.borderHairline, lineWidth: 1)
+                            )
+                    }
+                }
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("ลบรายการ", role: .destructive) {
+                store.deleteMeeting(meeting)
             }
         }
     }
 
     private var recorderPanel: some View {
-        let isMeetingRecording = recorder.isRecording && recorder.activeMode == .meeting
+        let isMeetingRecording = coordinator.isMeetingRecordingActive
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("บันทึกเสียง & สรุป")
+                Text(L10n.t("บันทึกเสียง & สรุป", "Record & Summarize"))
                     .font(.headline)
                 Spacer()
-                Button {
-                    importAudioFile()
-                } label: {
-                    Label("นำเข้าไฟล์", systemImage: "square.and.arrow.down")
-                        .font(.caption)
+                if isMeetingRecording {
+                    Button {
+                        FloatingMeetingBarController.shared.show(minimizeMainWindow: true)
+                    } label: {
+                        Label(L10n.t("ย่อเป็นแถบลอย", "Mini-Bar"), systemImage: "pip.enter")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(WipaTheme.dictationInk)
+                    .controlSize(.small)
+                    .help(L10n.t("ซ่อนหน้าต่าง Wipa ใหญ่ เหลือแถบลอยเล็กๆ เพื่อมองเห็นสไลด์เต็มจอ", "Collapse Wipa into floating mini-bar"))
+                } else {
+                    Button {
+                        importAudioFile()
+                    } label: {
+                        Label(L10n.t("นำเข้าไฟล์", "Import"), systemImage: "square.and.arrow.down")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(isMeetingRecording)
             }
 
-            TextField("ชื่อการประชุม / บันทึกเสียง (ไม่ใส่ก็ได้)", text: $newMeetingTitle)
+            TextField(L10n.t("ชื่อการประชุม / บันทึกเสียง (ไม่ใส่ก็ได้)", "Meeting / Note Title (optional)"), text: $coordinator.draftMeetingTitle)
                 .textFieldStyle(.roundedBorder)
 
             VStack(alignment: .leading, spacing: 5) {
-                Text("แหล่งเสียง")
+                Text(L10n.t("แหล่งเสียง", "Audio Source"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(WipaTheme.textSecondary)
-                Picker("แหล่งเสียง", selection: $selectedAudioSource) {
-                    Text("ไมค์ + ระบบ (ไร้บอท)").tag(MeetingAudioSource.micAndSystem)
-                    Text("ไมค์อย่างเดียว").tag(MeetingAudioSource.micOnly)
+                Picker(L10n.t("แหล่งเสียง", "Audio Source"), selection: $selectedAudioSource) {
+                    Text(L10n.t("ไมค์+ในเครื่อง", "Mic+System")).tag(MeetingAudioSource.micAndSystem)
+                    Text(L10n.t("ในเครื่อง", "System")).tag(MeetingAudioSource.systemOnly)
+                    Text(L10n.t("ไมค์", "Mic")).tag(MeetingAudioSource.micOnly)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -159,20 +232,20 @@ struct MeetingsView: View {
                 .disabled(isMeetingRecording)
             }
 
-            Picker("เทมเพลตสรุป", selection: $selectedTemplate) {
+            Picker("เทมเพลตสรุป", selection: $coordinator.draftMeetingTemplate) {
                 ForEach(SummaryTemplate.allCases) { tpl in
                     Text(tpl.displayName).tag(tpl)
                 }
             }
             .labelsHidden()
 
-            if selectedAudioSource == .micAndSystem && !systemCapture.isScreenCaptureAuthorized && !isMeetingRecording {
+            if selectedAudioSource != .micOnly && !systemCapture.isScreenCaptureAuthorized && !isMeetingRecording {
                 HStack(spacing: 8) {
                     Image(systemName: "rectangle.dashed.badge.record")
-                        .foregroundStyle(.orange)
-                    Text("ต้องเปิดสิทธิ์ Screen & System Audio เพื่ออัดเสียงระบบไร้บอทและเก็บสไลด์")
+                        .foregroundStyle(WipaTheme.agentIcon)
+                    Text("ต้องเปิดสิทธิ์ Screen & System Audio เพื่ออัดเสียงในเครื่องและเก็บสไลด์")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(WipaTheme.textSecondary)
                     Spacer()
                     Button("เปิดสิทธิ์") {
                         systemCapture.requestScreenCapturePermission()
@@ -182,29 +255,36 @@ struct MeetingsView: View {
                     .controlSize(.mini)
                 }
                 .padding(8)
-                .background(Color.orange.opacity(0.12))
+                .background(WipaTheme.agentSoft)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             }
 
             if isMeetingRecording {
-                WaveformStrip(samples: recorder.waveformSamples, tint: WipaTheme.meetingsInk)
+                WaveformStrip(samples: coordinator.activeMeetingWaveform, tint: WipaTheme.meetingsInk)
                     .frame(height: 28)
 
                 HStack {
-                    Text(formatDuration(recorder.elapsedTime))
+                    Text(formatDuration(coordinator.activeMeetingElapsedTime))
                         .font(.system(size: 20, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(WipaTheme.statusRecording)
-                    if systemCapture.isCapturingSystemAudio {
+                    if selectedAudioSource == .systemOnly {
                         WipaPillBadge(
-                            text: "ไร้บอท",
+                            text: "เสียงในเครื่อง",
+                            icon: "speaker.wave.2.fill",
+                            ink: WipaTheme.aiInk,
+                            tint: WipaTheme.aiSoft
+                        )
+                    } else if systemCapture.isCapturingSystemAudio {
+                        WipaPillBadge(
+                            text: "ไมค์+ในเครื่อง",
                             icon: "waveform.badge.mic",
                             ink: WipaTheme.dictationInk,
                             tint: WipaTheme.dictationSoft
                         )
                     }
                     Spacer()
-                    Text("ไฮไลต์: \(recorder.highlightTimestamps.count) • สไลด์: \(systemCapture.capturedSlides.count)")
+                    Text("ไฮไลต์: \(coordinator.activeMeetingHighlightCount) • สไลด์: \(systemCapture.capturedSlides.count)")
                         .font(.system(size: 11))
                         .foregroundStyle(WipaTheme.textSecondary)
                 }
@@ -213,13 +293,13 @@ struct MeetingsView: View {
                     Button {
                         coordinator.toggleMeetingPause()
                     } label: {
-                        Label(recorder.isPaused ? "ต่อ" : "พัก", systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
+                        Label(coordinator.isMeetingPaused ? "ต่อ" : "พัก", systemImage: coordinator.isMeetingPaused ? "play.fill" : "pause.fill")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
 
                     Button {
-                        recorder.addHighlight()
+                        coordinator.addMeetingHighlight()
                     } label: {
                         Label("ไฮไลต์", systemImage: "star.fill")
                     }
@@ -230,48 +310,250 @@ struct MeetingsView: View {
                     Button {
                         Task { await coordinator.captureMeetingSlide() }
                     } label: {
-                        Label("เก็บสไลด์", systemImage: "camera.viewfinder")
+                        Label("เก็บสไลด์", systemImage: store.settings.slideCaptureMode.icon)
                     }
                     .buttonStyle(.bordered)
                     .tint(.purple)
                     .controlSize(.small)
+                    .disabled(systemCapture.isCapturingSlide)
+                    .help("เก็บสไลด์ (\(store.settings.slideCaptureMode.displayName)) • กด \(store.settings.slideCaptureHotkey.symbolLabel) ได้จากทุกแอป")
+
+                    Menu {
+                        Section("โหมดเก็บสไลด์ (\(store.settings.slideCaptureHotkey.symbolLabel))") {
+                            ForEach(SlideCaptureMode.allCases) { mode in
+                                Button {
+                                    store.settings.slideCaptureMode = mode
+                                    if mode == .selectedWindow {
+                                        Task { await systemCapture.refreshAvailableWindows() }
+                                    }
+                                } label: {
+                                    if store.settings.slideCaptureMode == mode {
+                                        Label(mode.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Label(mode.displayName, systemImage: mode.icon)
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        Menu("เลือกหน้าต่างเป้าหมาย") {
+                            Button("รีเฟรชรายการหน้าต่าง") {
+                                Task { await systemCapture.refreshAvailableWindows() }
+                            }
+                            Divider()
+                            if systemCapture.availableWindows.isEmpty {
+                                Text("ไม่พบหน้าต่างอื่น (กดรีเฟรช)")
+                            } else {
+                                ForEach(systemCapture.availableWindows) { win in
+                                    Button {
+                                        systemCapture.selectWindow(win)
+                                        store.settings.slideCaptureMode = .selectedWindow
+                                    } label: {
+                                        if systemCapture.selectedWindowID == win.id {
+                                            Label(win.displayLabel, systemImage: "checkmark")
+                                        } else {
+                                            Text(win.displayLabel)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        Button {
+                            Task { await coordinator.captureMeetingSlide(overrideMode: .cropRegion) }
+                        } label: {
+                            Label("ลากครอบสไลด์ทันที", systemImage: "crop")
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .menuStyle(.borderedButton)
+                    .controlSize(.small)
+                    .frame(width: 26)
+                    .help("เลือกวิธีเก็บสไลด์")
                 }
 
-                Button {
-                    let title = newMeetingTitle
-                    newMeetingTitle = ""
-                    Task { await coordinator.finishMeetingRecording(title: title, template: selectedTemplate) }
-                } label: {
-                    HStack {
-                        Image(systemName: "stop.circle.fill")
-                        Text("หยุดอัด & สรุปการประชุม")
-                            .bold()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+                // Active slide mode hint + Live captured slides thumbnail strip
+                HStack(spacing: 4) {
+                    Image(systemName: store.settings.slideCaptureMode.icon)
+                        .font(.system(size: 10))
+                        .foregroundStyle(WipaTheme.aiInk)
+                    Text(activeSlideModeSummary)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(WipaTheme.textSecondary)
+                        .lineLimit(1)
+                    Spacer()
+                    Text(store.settings.slideCaptureHotkey.symbolLabel)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(WipaTheme.textTertiary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(WipaTheme.subtle)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.pink)
-                .controlSize(.small)
+
+                if !systemCapture.capturedSlides.isEmpty {
+                    liveCapturedSlidesStrip
+                }
+
+                HStack(spacing: 8) {
+                    Button(role: .destructive) {
+                        showCancelRecordingConfirm = true
+                    } label: {
+                        Label("ยกเลิก", systemImage: "xmark")
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("ยกเลิกการอัดเสียงนี้โดยไม่บันทึก")
+
+                    Button {
+                        let title = coordinator.draftMeetingTitle
+                        let template = coordinator.draftMeetingTemplate
+                        coordinator.draftMeetingTitle = ""
+                        Task { await coordinator.finishMeetingRecording(title: title, template: template) }
+                    } label: {
+                        HStack {
+                            Image(systemName: "stop.circle.fill")
+                            Text("หยุดอัด & สรุป")
+                                .bold()
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(WipaTheme.statusRecording)
+                    .controlSize(.small)
+                }
+                .alert("ยกเลิกการอัดเสียงนี้?", isPresented: $showCancelRecordingConfirm) {
+                    Button("อัดต่อ", role: .cancel) {}
+                    Button("ยืนยันยกเลิก (ไม่บันทึก)", role: .destructive) {
+                        Task { await coordinator.cancelMeetingRecording() }
+                    }
+                } message: {
+                    let elapsed = formatDuration(coordinator.activeMeetingElapsedTime)
+                    let slides = systemCapture.capturedSlides.count
+                    Text(slides > 0
+                         ? "เสียงที่อัดไป \(elapsed) และสไลด์ \(slides) ภาพจะถูกลบทิ้งทันทีโดยไม่สรุปผล"
+                         : "เสียงที่อัดไป \(elapsed) จะถูกลบทิ้งทันทีโดยไม่บันทึกหรือสรุปผล")
+                }
             } else {
+                Toggle(isOn: $store.settings.autoMinimizeOnMeetingRecord) {
+                    Text("ย่อเป็นแถบลอยอัตโนมัติตอนเริ่มอัด (เก็บสไลด์กด \(store.settings.slideCaptureHotkey.symbolLabel))")
+                        .font(.system(size: 11))
+                        .foregroundStyle(WipaTheme.textSecondary)
+                }
+                .toggleStyle(.checkbox)
+
                 Button {
                     Task { await coordinator.startMeetingRecording(source: selectedAudioSource) }
                 } label: {
                     HStack {
-                        Image(systemName: selectedAudioSource == .micAndSystem ? "waveform.badge.plus" : "record.circle.fill")
-                        Text(selectedAudioSource == .micAndSystem ? "เริ่มอัดประชุมไร้บอท (ไมค์ + ระบบ)" : "เริ่มอัดเสียง (ไมค์อย่างเดียว)")
+                        Image(systemName: recordButtonIcon)
+                        Text(recordButtonTitle)
                             .bold()
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.pink)
-                .disabled(recorder.isRecording)
+                .tint(WipaTheme.statusRecording)
+                .disabled(recorder.isRecording || systemCapture.isCapturingSystemAudio)
             }
         }
         .wipaCard(cornerRadius: 16, padding: 14, role: .hero)
         .padding(12)
+    }
+
+    private var activeSlideModeSummary: String {
+        switch store.settings.slideCaptureMode {
+        case .fullScreen:
+            return "เก็บสไลด์: ทั้งหน้าจอ (ซ่อน Wipa)"
+        case .selectedWindow:
+            return systemCapture.selectedWindowLabel.isEmpty
+                ? "เก็บสไลด์: เฉพาะหน้าต่าง (อัตโนมัติ)"
+                : "หน้าต่าง: \(systemCapture.selectedWindowLabel)"
+        case .cropRegion:
+            return "เก็บสไลด์: ลากครอบกรอบเอง"
+        }
+    }
+
+    private var liveCapturedSlidesStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(systemCapture.capturedSlides) { slide in
+                    let imgURL = store.slideURL(for: slide.imageFileName)
+                    ZStack(alignment: .topTrailing) {
+                        ZStack(alignment: .bottomLeading) {
+                            if let nsImg = NSImage(contentsOf: imgURL) {
+                                Image(nsImage: nsImg)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 92, height: 56)
+                                    .clipped()
+                            } else {
+                                Rectangle()
+                                    .fill(WipaTheme.subtle)
+                                    .frame(width: 92, height: 56)
+                                    .overlay(Image(systemName: "photo").foregroundStyle(.secondary))
+                            }
+
+                            Text(formatDuration(slide.timestamp))
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1.5)
+                                .background(Color.black.opacity(0.65))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                .padding(3)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(WipaTheme.borderHairline, lineWidth: 1)
+                        )
+                        .onTapGesture {
+                            NSWorkspace.shared.open(imgURL)
+                        }
+                        .help("\(slide.caption) — คลิกเพื่อดูภาพเต็ม")
+
+                        Button {
+                            systemCapture.removeCapturedSlide(slide, store: store)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white, Color.black.opacity(0.7))
+                        }
+                        .buttonStyle(.plain)
+                        .offset(x: 4, y: -4)
+                        .help("ลบสไลด์นี้")
+                    }
+                    .padding(.top, 4)
+                    .padding(.trailing, 4)
+                }
+            }
+        }
+    }
+
+    private var recordButtonIcon: String {
+        switch selectedAudioSource {
+        case .micAndSystem: return "waveform.badge.plus"
+        case .systemOnly: return "speaker.wave.2.circle.fill"
+        case .micOnly: return "record.circle.fill"
+        }
+    }
+
+    private var recordButtonTitle: String {
+        switch selectedAudioSource {
+        case .micAndSystem: return L10n.t("เริ่มอัดเสียง (ไมค์ + ในเครื่อง)", "Start Recording (Mic + System)")
+        case .systemOnly: return L10n.t("เริ่มอัดเสียง (ในเครื่องเท่านั้น)", "Start Recording (System Only)")
+        case .micOnly: return L10n.t("เริ่มอัดเสียง (ไมค์เท่านั้น)", "Start Recording (Mic Only)")
+        }
     }
 
     // MARK: - Right Column (Detail Workspace)
@@ -285,7 +567,7 @@ struct MeetingsView: View {
 
                 Picker("", selection: $detailTab) {
                     ForEach(MeetingDetailTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
+                        Text(tab.title).tag(tab)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -344,22 +626,88 @@ struct MeetingsView: View {
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(meeting.title)
-                    .font(.title3.bold())
-                HStack(spacing: 8) {
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(WipaTheme.textPrimary)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
                     Text(meeting.createdAt, format: .dateTime.day().month().year().hour().minute())
-                    if let tpl = meeting.summary?.templateUsed {
+                    Text("• \(meeting.audioSource.shortName)")
+                    if isThisPlaying && recorder.playbackDuration > 0 {
+                        Text("• \(formatDuration(recorder.playbackCurrentTime)) / \(formatDuration(recorder.playbackDuration))")
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(WipaTheme.meetingsInk)
+                    } else if let tpl = meeting.summary?.templateUsed {
                         Text("• \(tpl.displayName)")
                     }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(WipaTheme.textSecondary)
+                .lineLimit(1)
+
+                if isThisPlaying && recorder.playbackDuration > 0 {
+                    Slider(
+                        value: Binding(
+                            get: { recorder.playbackProgress },
+                            set: { recorder.seekPlayback(toFraction: $0) }
+                        ),
+                        in: 0...1
+                    )
+                    .controlSize(.mini)
+                    .tint(WipaTheme.meetingsInk)
+                    .frame(maxWidth: 240)
+                }
             }
+            .layoutPriority(1)
 
             Spacer()
 
-            Menu("สรุปใหม่ด้วยเทมเพลต") {
+            Menu {
+                Button {
+                    let chatText = MeetingExportService.shared.formatForChat(meeting)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(chatText, forType: .string)
+                    store.lastStatusBanner = "คัดลอกสรุปสำหรับ LINE / Slack แล้ว"
+                } label: {
+                    Label("คัดลอกสรุปสำหรับ LINE / Slack", systemImage: "bubble.left.and.bubble.right")
+                }
+
+                Button {
+                    let md = MeetingExportService.shared.formatMarkdown(meeting)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(md, forType: .string)
+                    store.lastStatusBanner = "คัดลอก Markdown ฉบับเต็มแล้ว"
+                } label: {
+                    Label("คัดลอก Markdown ฉบับเต็ม", systemImage: "doc.on.doc")
+                }
+
+                Divider()
+
+                Button {
+                    do {
+                        let url = try MeetingExportService.shared.exportMarkdownToNotesFolder(meeting, store: store)
+                        store.lastStatusBanner = "บันทึกไฟล์ \(url.lastPathComponent) แล้ว"
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    } catch {
+                        coordinator.errorMessage = "ส่งออกไฟล์ Markdown ไม่สำเร็จ: \(error.localizedDescription)"
+                    }
+                } label: {
+                    Label("บันทึกเป็นไฟล์ Markdown (.md + สไลด์)", systemImage: "square.and.arrow.up")
+                }
+
+                Button {
+                    MeetingExportService.shared.draftFollowUpEmail(meeting, store: store)
+                } label: {
+                    Label("สร้างร่างอีเมล Follow-up (Apple Mail)", systemImage: "envelope")
+                }
+            } label: {
+                Label("ส่งออก", systemImage: "square.and.arrow.up")
+            }
+            .controlSize(.small)
+            .help("คัดลอกสรุป / ส่งออก Markdown / สร้างร่างอีเมล Follow-up")
+
+            Menu("สรุปใหม่") {
                 ForEach(SummaryTemplate.allCases) { tpl in
                     Button(tpl.displayName) {
                         Task { await coordinator.processMeeting(meetingID: meeting.id, template: tpl) }
@@ -367,6 +715,7 @@ struct MeetingsView: View {
                 }
             }
             .controlSize(.small)
+            .help("สรุปการประชุมใหม่ด้วยเทมเพลตอื่น")
 
             Button(role: .destructive) {
                 store.deleteMeeting(meeting)
@@ -429,6 +778,22 @@ struct MeetingsView: View {
                                 .foregroundStyle(.secondary)
                         } else {
                             VStack(alignment: .leading, spacing: 10) {
+                                if summary.actionItems.count > 1 {
+                                    HStack {
+                                        Spacer()
+                                        Button {
+                                            for item in summary.actionItems {
+                                                store.addTaskFromActionItem(item, meetingTitle: meeting.title)
+                                            }
+                                            store.lastStatusBanner = "ส่งงานทั้งหมด \(summary.actionItems.count) รายการไปที่ผู้ช่วยวิภาแล้ว"
+                                        } label: {
+                                            Label("ส่งทั้งหมด (\(summary.actionItems.count) งาน) ไปผู้ช่วยวิภา", systemImage: "tray.and.arrow.down.fill")
+                                                .font(.caption)
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                    }
+                                }
                                 ForEach(summary.actionItems) { item in
                                     HStack(alignment: .center, spacing: 10) {
                                         Image(systemName: item.isCompleted ? "checkmark.square.fill" : "square")
@@ -469,7 +834,13 @@ struct MeetingsView: View {
     }
 
     private func transcriptTabView(_ meeting: MeetingRecording) -> some View {
-        ScrollView {
+        let audioURL = store.audioURL(for: meeting.audioFileName)
+        let uniqueSpeakers: [String] = {
+            var seen = Set<String>()
+            return meeting.transcript.map(\.speaker).filter { !$0.isEmpty && seen.insert($0).inserted }
+        }()
+
+        return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("คำถอดเสียง (\(meeting.transcript.count) ช่วง)")
@@ -485,24 +856,85 @@ struct MeetingsView: View {
                     .controlSize(.small)
                 }
 
+                if !uniqueSpeakers.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Text("ผู้พูด (คลิกเพื่อเปลี่ยนชื่อทั้งเทป):")
+                                .font(.caption2)
+                                .foregroundStyle(WipaTheme.textTertiary)
+                            ForEach(uniqueSpeakers, id: \.self) { speaker in
+                                Button {
+                                    speakerToRename = speaker
+                                    speakerRenameDraft = speaker
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "person.fill")
+                                            .font(.system(size: 10))
+                                        Text(speaker)
+                                            .font(.system(size: 11, weight: .semibold))
+                                        Image(systemName: "pencil")
+                                            .font(.system(size: 9))
+                                            .opacity(0.75)
+                                    }
+                                    .foregroundStyle(WipaTheme.meetingsInk)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(WipaTheme.meetingsSoft)
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .help("คลิกเพื่อตั้งชื่อจริงให้ \"\(speaker)\" ทั้งการประชุม")
+                            }
+                        }
+                    }
+                }
+
                 if meeting.transcript.isEmpty {
                     Text(meeting.fullTranscriptText.isEmpty ? "ไม่มีข้อความถอดเสียง" : meeting.fullTranscriptText)
                         .textSelection(.enabled)
                 } else {
                     ForEach(meeting.transcript) { seg in
+                        let seekSeconds = parseTimestampSeconds(seg.timestamp)
                         HStack(alignment: .top, spacing: 14) {
-                            Text(seg.timestamp)
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(WipaTheme.textTertiary)
-                                .frame(width: 48, alignment: .leading)
-                                .padding(.top, 3)
+                            Button {
+                                recorder.playAndSeek(url: audioURL, to: seekSeconds)
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 8))
+                                    Text(seg.timestamp)
+                                        .font(.system(size: 11.5, design: .monospaced))
+                                        .monospacedDigit()
+                                }
+                                .foregroundStyle(WipaTheme.dictationInk)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(WipaTheme.dictationSoft)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .frame(width: 62, alignment: .leading)
+                            .padding(.top, 1)
+                            .help("คลิกเพื่อฟังเสียงตั้งแต่นาทีที่ \(seg.timestamp)")
 
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack(spacing: 8) {
-                                    Text(seg.speaker)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(WipaTheme.meetingsInk)
+                                    Button {
+                                        speakerToRename = seg.speaker
+                                        speakerRenameDraft = seg.speaker
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Text(seg.speaker)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(WipaTheme.meetingsInk)
+                                            Image(systemName: "pencil")
+                                                .font(.system(size: 9))
+                                                .foregroundStyle(WipaTheme.textTertiary)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("คลิกเพื่อเปลี่ยนชื่อผู้พูดนี้ทั้งการประชุม")
+
                                     if seg.isHighlighted {
                                         WipaPillBadge(
                                             text: "Highlight",
@@ -530,6 +962,23 @@ struct MeetingsView: View {
             }
             .padding(20)
         }
+        .alert("เปลี่ยนชื่อผู้พูดทั้งการประชุม", isPresented: Binding(
+            get: { speakerToRename != nil },
+            set: { if !$0 { speakerToRename = nil } }
+        )) {
+            TextField("ชื่อจริง เช่น พี่ต้น / คุณมิน", text: $speakerRenameDraft)
+            Button("ยกเลิก", role: .cancel) {
+                speakerToRename = nil
+            }
+            Button("บันทึกชื่อใหม่") {
+                if let oldName = speakerToRename {
+                    store.renameSpeaker(in: meeting.id, from: oldName, to: speakerRenameDraft)
+                }
+                speakerToRename = nil
+            }
+        } message: {
+            Text("เปลี่ยนชื่อ \"\(speakerToRename ?? "")\" ในคำถอดเสียงและสรุปทั้งหมดของการประชุมนี้")
+        }
     }
 
     private func slidesTabView(_ meeting: MeetingRecording) -> some View {
@@ -538,44 +987,122 @@ struct MeetingsView: View {
                 ContentUnavailableView(
                     "ยังไม่มีภาพสไลด์ในบันทึกนี้",
                     systemImage: "photo.on.rectangle.angled",
-                    description: Text("ระหว่างอัดเสียงประชุม กดปุ่ม \"เก็บสไลด์\" เพื่อบันทึกภาพหน้าจอ/สไลด์คู่กับเวลา (โดยระบบจะซ่อนหน้าต่าง Wipa ออกให้โดยอัตโนมัติ)")
+                    description: Text("ระหว่างอัดเสียงประชุม กดปุ่ม \"เก็บสไลด์\" หรือกด \(store.settings.slideCaptureHotkey.symbolLabel) เพื่อบันทึกภาพสไลด์คู่กับเวลา")
                 )
                 .frame(maxWidth: .infinity, minHeight: 280)
             } else {
-                let columns = [GridItem(.adaptive(minimum: 260), spacing: 16)]
-                LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(meeting.slides) { slide in
-                        let imgURL = store.slideURL(for: slide.imageFileName)
-                        VStack(alignment: .leading, spacing: 8) {
-                            if let nsImage = NSImage(contentsOf: imgURL) {
-                                Image(nsImage: nsImage)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                                    .frame(maxHeight: 190)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    .onTapGesture {
-                                        NSWorkspace.shared.open(imgURL)
-                                    }
-                            }
-                            HStack {
-                                Label(formatDuration(slide.timestamp), systemImage: "clock")
-                                    .font(.caption.monospaced().bold())
-                                    .foregroundStyle(.purple)
-                                Spacer()
-                                Button("เปิดดูเต็มจอ") {
-                                    NSWorkspace.shared.open(imgURL)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 10) {
+                        Text("ภาพสไลด์ทั้งหมด (\(meeting.slides.count) ภาพ)")
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            Task { await coordinator.runSlideOCR(meetingID: meeting.id, forceReprocess: true) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if slideOCR.isRunningOCR {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "text.viewfinder")
                                 }
-                                .buttonStyle(.link)
-                                .font(.caption)
+                                Text(slideOCR.isRunningOCR ? "กำลังอ่าน OCR..." : "อ่านข้อความสไลด์ (OCR)")
                             }
                         }
-                        .padding(10)
-                        .background(Color(nsColor: .controlBackgroundColor))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(Color.secondary.opacity(0.15), lineWidth: 1)
-                        )
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(slideOCR.isRunningOCR)
+                    }
+
+                    let columns = [GridItem(.adaptive(minimum: 290), spacing: 16)]
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(meeting.slides) { slide in
+                            let imgURL = store.slideURL(for: slide.imageFileName)
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let nsImage = NSImage(contentsOf: imgURL) {
+                                    Image(nsImage: nsImage)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .frame(maxHeight: 190)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .onTapGesture {
+                                            NSWorkspace.shared.open(imgURL)
+                                        }
+                                }
+                                HStack(spacing: 6) {
+                                    Button {
+                                        recorder.playAndSeek(url: store.audioURL(for: meeting.audioFileName), to: slide.timestamp)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "play.fill")
+                                                .font(.system(size: 8.5))
+                                            Text(formatDuration(slide.timestamp))
+                                                .font(.caption.monospaced().bold())
+                                        }
+                                        .foregroundStyle(WipaTheme.aiInk)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(WipaTheme.aiSoft)
+                                        .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("คลิกเพื่อฟังเสียงช่วงที่เปิดสไลด์นี้")
+                                    if !slide.ocrEngineUsed.isEmpty {
+                                        WipaPillBadge(
+                                            text: slide.ocrEngineUsed,
+                                            icon: "text.viewfinder",
+                                            ink: WipaTheme.dictationInk,
+                                            tint: WipaTheme.dictationSoft
+                                        )
+                                    }
+                                    Spacer()
+                                    Button("เปิดดูเต็มจอ") {
+                                        NSWorkspace.shared.open(imgURL)
+                                    }
+                                    .buttonStyle(.link)
+                                    .font(.caption)
+                                }
+
+                                if !slide.ocrText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack {
+                                            Text("ข้อความที่อ่านจากสไลด์ (OCR)")
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                                .foregroundStyle(WipaTheme.textSecondary)
+                                            Spacer()
+                                            Button {
+                                                NSPasteboard.general.clearContents()
+                                                NSPasteboard.general.setString(slide.ocrText, forType: .string)
+                                            } label: {
+                                                Image(systemName: "doc.on.doc")
+                                                    .font(.system(size: 10.5))
+                                            }
+                                            .buttonStyle(.plain)
+                                            .foregroundStyle(WipaTheme.textSecondary)
+                                            .help("คัดลอกข้อความ OCR ของสไลด์นี้")
+                                        }
+                                        ScrollView {
+                                            Text(slide.ocrText)
+                                                .font(.system(size: 11.5))
+                                                .lineSpacing(3)
+                                                .foregroundStyle(WipaTheme.textPrimary)
+                                                .textSelection(.enabled)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                        .frame(maxHeight: 92)
+                                    }
+                                    .padding(8)
+                                    .background(WipaTheme.subtle)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                            }
+                            .padding(10)
+                            .background(Color(nsColor: .controlBackgroundColor))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(Color.secondary.opacity(0.15), lineWidth: 1)
+                            )
+                        }
                     }
                 }
                 .padding(20)
@@ -675,8 +1202,19 @@ struct MeetingsView: View {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         if panel.runModal() == .OK, let url = panel.url {
-            Task { await coordinator.importMeetingAudio(from: url, template: selectedTemplate) }
+            Task { await coordinator.importMeetingAudio(from: url, template: coordinator.draftMeetingTemplate) }
         }
+    }
+
+    private func parseTimestampSeconds(_ timestamp: String) -> TimeInterval {
+        let cleaned = timestamp.trimmingCharacters(in: CharacterSet(charactersIn: "[] "))
+        let parts = cleaned.split(separator: ":").compactMap { Double($0) }
+        if parts.count == 2 {
+            return parts[0] * 60 + parts[1]
+        } else if parts.count == 3 {
+            return parts[0] * 3600 + parts[1] * 60 + parts[2]
+        }
+        return 0
     }
 
     private func formatDuration(_ seconds: TimeInterval) -> String {

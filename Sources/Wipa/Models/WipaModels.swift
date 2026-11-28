@@ -1,5 +1,23 @@
 import Foundation
 
+// MARK: - App Interface Language
+
+enum AppLanguage: String, Codable, CaseIterable, Identifiable {
+    case system = "system"
+    case thai = "th"
+    case english = "en"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .system: return L10n.t("ตามระบบ macOS", "System Default")
+        case .thai: return "ภาษาไทย"
+        case .english: return "English"
+        }
+    }
+}
+
 // MARK: - AI Provider & Settings
 
 enum AIProvider: String, Codable, CaseIterable, Identifiable {
@@ -14,11 +32,11 @@ enum AIProvider: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .onDevice: return "On-Device (Apple Speech — ไม่ต้องใช้ Key)"
-        case .openThai: return "OpenThai 2.0 (Local Ollama / vLLM Server)"
-        case .claudeCLI: return "Claude Code CLI (ใช้สิทธิ์ CLI บนเครื่อง)"
-        case .codexCLI: return "Codex CLI (ใช้สิทธิ์ CLI บนเครื่อง)"
-        case .gemini: return "Google Gemini API (แนะนำสำหรับไทย-อังกฤษ)"
+        case .onDevice: return L10n.t("On-Device (Apple Speech — ไม่ต้องใช้ Key)", "On-Device (Apple Speech — No API Key)")
+        case .openThai: return L10n.t("OpenThai 2.0 (Local Ollama / vLLM Server)", "OpenThai 2.0 (Local Ollama / vLLM Server)")
+        case .claudeCLI: return L10n.t("Claude Code CLI (ใช้สิทธิ์ CLI บนเครื่อง)", "Claude Code CLI (Local CLI Auth)")
+        case .codexCLI: return L10n.t("Codex CLI (ใช้สิทธิ์ CLI บนเครื่อง)", "Codex CLI (Local CLI Auth)")
+        case .gemini: return L10n.t("Google Gemini API (แนะนำสำหรับไทย-อังกฤษ)", "Google Gemini API (Recommended Thai-EN)")
         case .openAI: return "OpenAI API (Whisper + GPT)"
         }
     }
@@ -44,9 +62,25 @@ enum ASREngine: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .auto: return "อัตโนมัติตามโหมด AI ที่เลือก"
-        case .openThaiStreaming: return "OpenThai 2.0 ASR Streaming (Real-time ไทย)"
+        case .auto: return L10n.t("อัตโนมัติตามโหมด AI ที่เลือก", "Auto (Prefer OpenThai ASR if ready)")
+        case .openThaiStreaming: return L10n.t("OpenThai 2.0 ASR Streaming (Real-time ไทย)", "OpenThai 2.0 ASR Streaming (Real-time Thai)")
         case .appleSpeech: return "Apple Speech On-Device"
+        }
+    }
+}
+
+enum SlideOCREngine: String, Codable, CaseIterable, Identifiable {
+    case auto = "auto"
+    case openThaiOCR = "openthai_ocr"
+    case appleVision = "apple_vision"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .auto: return L10n.t("อัตโนมัติ (OpenThai OCR ถ้าพร้อม -> Apple Vision)", "Auto (OpenThai OCR if ready -> Apple Vision)")
+        case .openThaiOCR: return "OpenThai OCR / Typhoon OCR (Ollama / vLLM)"
+        case .appleVision: return L10n.t("Apple Vision On-Device (ออฟไลน์ทันที ไม่ต้องลงโมเดล)", "Apple Vision On-Device (Instant Offline)")
         }
     }
 }
@@ -61,15 +95,17 @@ enum OpenThaiLatencyProfile: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .ultraFast80: return "80 ms (ไวสุด)"
-        case .fast320: return "320 ms (เร็ว)"
-        case .balanced560: return "560 ms (สมดุล — แนะนำ)"
-        case .accurate1120: return "1,120 ms (แม่นยำสุด)"
+        case .ultraFast80: return L10n.t("80 ms (ไวสุด)", "80 ms (Ultra Fast)")
+        case .fast320: return L10n.t("320 ms (เร็ว)", "320 ms (Fast)")
+        case .balanced560: return L10n.t("560 ms (สมดุล — แนะนำ)", "560 ms (Balanced — Recommended)")
+        case .accurate1120: return L10n.t("1,120 ms (แม่นยำสุด)", "1,120 ms (Most Accurate)")
         }
     }
 }
 
 enum DictationStyle: String, Codable, CaseIterable, Identifiable {
+    case autoContext = "auto_context"
+    case aiPrompt = "ai_prompt"
     case natural = "natural"
     case formal = "formal"
     case casual = "casual"
@@ -80,26 +116,78 @@ enum DictationStyle: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .natural: return "ธรรมชาติ (Clean Natural)"
-        case .formal: return "ทางการ / อีเมล (Formal)"
-        case .casual: return "แชทสบายๆ (Casual)"
-        case .bulletPoints: return "สรุปเป็นข้อ (Bullets)"
-        case .technical: return "งานเทคนิค / โค้ด (Technical)"
+        case .autoContext: return L10n.t("อัตโนมัติตามแอป (Smart Tone)", "Auto by App (Smart Tone)")
+        case .aiPrompt: return L10n.t("สั่งงาน AI / Prompt (Structured)", "AI Chat / Agent Prompt")
+        case .natural: return L10n.t("ธรรมชาติ (Clean Natural)", "Clean Natural")
+        case .formal: return L10n.t("ทางการ / อีเมล (Formal)", "Formal / Email")
+        case .casual: return L10n.t("แชทสบายๆ (Casual)", "Casual Chat")
+        case .bulletPoints: return L10n.t("สรุปเป็นข้อ (Bullets)", "Bullet Points")
+        case .technical: return L10n.t("งานเทคนิค / โค้ด (Technical)", "Technical / Code")
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .autoContext: return L10n.t("อัตโนมัติ", "Auto")
+        case .aiPrompt: return "AI Prompt"
+        case .natural: return L10n.t("ธรรมชาติ", "Natural")
+        case .formal: return L10n.t("ทางการ", "Formal")
+        case .casual: return L10n.t("แชทสบายๆ", "Casual")
+        case .bulletPoints: return L10n.t("สรุปเป็นข้อ", "Bullets")
+        case .technical: return L10n.t("งานเทคนิค", "Technical")
         }
     }
 
     var promptInstruction: String {
+        let coreRules = """
+        Core editing rules (Thai, English, and mixed Thai-English):
+        - Remove verbal fillers and stutters (e.g. เอ่อ, อืม, แบบว่า, คือ, นะครับแบบ, um, uh, like, you know).
+        - Backtrack & self-correction: if the speaker changes their mind mid-sentence (e.g. "เอ้ย ไม่ใช่", "เดี๋ยว เปลี่ยนเป็น", "ไม่เอา เอาเป็น", "แก้เป็น", "actually no", "wait", "scratch that", "make that"), discard the superseded phrase and output ONLY the speaker's final intended meaning.
+        - Auto-formatting: if the speaker enumerates items (e.g. "หนึ่ง... สอง... สาม...", "ข้อแรก... ข้อสอง...", "first... second..."), format cleanly as a concise list or well-spaced paragraphs.
+        - Preserve exact Thai/English code-switching, proper nouns, numbers, URLs, and dates cleanly.
+        - Output ONLY the final text ready to paste — never add quotes, preambles, or explanations.
+        """
         switch self {
-        case .natural:
-            return "Clean up filler words, stutters, and self-corrections into clear, natural written prose preserving the speaker's language (Thai, English, or mixed Thai-English)."
+        case .autoContext, .natural:
+            return "\(coreRules)\nTone: Clear, natural, well-paced written prose matching the speaker's language and target app context."
+        case .aiPrompt:
+            return """
+            \(coreRules)
+            Tone (Interactive AI Chat / AI Agent Prompt):
+            - Write a crisp, actionable prompt directed at an AI assistant or coding agent in the speaker's language (Thai or mixed Thai-English).
+            - For short instructions (1-2 sentences), keep it direct, clear, and concise in a single paragraph.
+            - For longer multi-part requests with multiple requirements or constraints, organize cleanly into a short goal line followed by concise bullet points (requirements / constraints) WITHOUT inventing any extra requirements the speaker did not say.
+            - Preserve exact file names, code identifiers, CLI commands, and technical terms verbatim.
+            """
         case .formal:
-            return "Rewrite into polite, well-structured formal business prose suitable for emails or documents, preserving the speaker's language."
+            return "\(coreRules)\nTone: Polite, well-structured formal business prose suitable for emails, clients, or official documents."
         case .casual:
-            return "Keep a friendly, concise chat tone while removing fillers and fixing self-corrections."
+            return "\(coreRules)\nTone: Friendly, concise, natural chat tone suitable for Slack, LINE, or team messaging."
         case .bulletPoints:
-            return "Organize the spoken ideas into concise bullet points with clean phrasing."
+            return "\(coreRules)\nTone: Organize the spoken ideas into crisp bullet points with clear wording."
         case .technical:
-            return "Format cleanly for technical notes, Slack engineering threads, or code prompts, preserving technical terms and English identifiers accurately."
+            return "\(coreRules)\nTone: Precise technical writing for code, PR reviews, terminals, or engineering threads. Preserve English identifiers, camelCase/snake_case symbols, file paths, and CLI flags verbatim."
+        }
+    }
+}
+
+enum DictationPolishSpeed: String, Codable, CaseIterable, Identifiable {
+    case fast = "fast"
+    case balanced = "balanced"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .fast: return L10n.t("เร็วสุด ⚡ (Fast Polish)", "Fastest ⚡ (Fast Polish)")
+        case .balanced: return L10n.t("สมดุล (AI เกลาทุกครั้ง)", "Balanced (Always AI Polish)")
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .fast: return L10n.t("เร็วสุด ⚡", "Fast ⚡")
+        case .balanced: return L10n.t("สมดุล", "Balanced")
         }
     }
 }
@@ -113,8 +201,8 @@ enum SpeechLanguage: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .auto: return "อัตโนมัติ (ไทย + อังกฤษ)"
-        case .thai: return "ภาษาไทย (th-TH)"
+        case .auto: return L10n.t("อัตโนมัติ (ไทย + อังกฤษ)", "Auto (Thai + English)")
+        case .thai: return L10n.t("ภาษาไทย (th-TH)", "Thai (th-TH)")
         case .english: return "English (en-US)"
         }
     }
@@ -138,10 +226,10 @@ enum SummaryTemplate: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .meetingNotes: return "สรุปการประชุม (Meeting Notes)"
-        case .executive: return "สรุปผู้บริหาร (Executive Brief)"
-        case .brainstorm: return "ระดมสมอง (Brainstorm)"
-        case .interview: return "บทสัมภาษณ์ (Interview)"
+        case .meetingNotes: return L10n.t("สรุปการประชุม (Meeting Notes)", "Meeting Notes")
+        case .executive: return L10n.t("สรุปผู้บริหาร (Executive Brief)", "Executive Brief")
+        case .brainstorm: return L10n.t("ระดมสมอง (Brainstorm)", "Brainstorm")
+        case .interview: return L10n.t("บทสัมภาษณ์ (Interview)", "Interview")
         case .standup: return "Daily Standup"
         }
     }
@@ -166,9 +254,9 @@ enum AppAppearance: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .system: return "ตามระบบ"
-        case .light: return "สว่าง (Alabaster)"
-        case .dark: return "มืด (Obsidian)"
+        case .system: return L10n.t("ตามระบบ", "System")
+        case .light: return L10n.t("สว่าง (Alabaster)", "Light (Alabaster)")
+        case .dark: return L10n.t("มืด (Obsidian)", "Dark (Obsidian)")
         }
     }
 
@@ -262,18 +350,134 @@ enum AgentHotkeyPreset: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum SlideHotkeyPreset: String, Codable, CaseIterable, Identifiable {
+    case optionS = "opt_s"
+    case controlOptionS = "ctrl_opt_s"
+    case commandShiftS = "cmd_shift_s"
+    case optionShiftS = "opt_shift_s"
+
+    var id: String { rawValue }
+
+    var symbolLabel: String {
+        switch self {
+        case .optionS: return "⌥S"
+        case .controlOptionS: return "⌃⌥S"
+        case .commandShiftS: return "⌘⇧S"
+        case .optionShiftS: return "⌥⇧S"
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .optionS: return "⌥S (แนะนำ)"
+        case .controlOptionS: return "⌃⌥S"
+        case .commandShiftS: return "⌘⇧S"
+        case .optionShiftS: return "⌥⇧S"
+        }
+    }
+}
+
+enum HoldToTalkKeyPreset: String, Codable, CaseIterable, Identifiable {
+    case rightOption = "right_option"
+    case fnGlobe = "fn_globe"
+    case rightCommand = "right_command"
+    case rightControl = "right_control"
+    case disabled = "disabled"
+
+    var id: String { rawValue }
+
+    var symbolLabel: String {
+        switch self {
+        case .rightOption: return L10n.t("⌥ ขวา", "Right ⌥")
+        case .fnGlobe: return "Fn"
+        case .rightCommand: return L10n.t("⌘ ขวา", "Right ⌘")
+        case .rightControl: return L10n.t("⌃ ขวา", "Right ⌃")
+        case .disabled: return L10n.t("ปิด", "Off")
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .rightOption: return L10n.t("⌥ Option ขวา (แนะนำ — ไม่ชนคีย์ลัด)", "Right ⌥ Option (Recommended)")
+        case .fnGlobe: return L10n.t("Fn / Globe (กดค้างพูด)", "Fn / Globe (Hold to Talk)")
+        case .rightCommand: return L10n.t("⌘ Command ขวา", "Right ⌘ Command")
+        case .rightControl: return L10n.t("⌃ Control ขวา", "Right ⌃ Control")
+        case .disabled: return L10n.t("ปิดใช้ (ใช้เฉพาะคีย์ลัดสลับเปิด-ปิด)", "Disabled (Toggle Hotkey Only)")
+        }
+    }
+}
+
+enum SlideCaptureMode: String, Codable, CaseIterable, Identifiable {
+    case fullScreen = "full_screen"
+    case selectedWindow = "selected_window"
+    case cropRegion = "crop_region"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .fullScreen: return L10n.t("ทั้งหน้าจอ (ซ่อน Wipa)", "Full Screen (Hide Wipa)")
+        case .selectedWindow: return L10n.t("เฉพาะหน้าต่างที่เลือก", "Selected Window")
+        case .cropRegion: return L10n.t("ลากครอบกรอบสไลด์", "Drag to Crop Region")
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .fullScreen: return L10n.t("ทั้งหน้าจอ", "Full Screen")
+        case .selectedWindow: return L10n.t("เฉพาะหน้าต่าง", "Window")
+        case .cropRegion: return L10n.t("ลากครอบ", "Crop")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .fullScreen: return "display"
+        case .selectedWindow: return "macwindow"
+        case .cropRegion: return "crop"
+        }
+    }
+}
+
+struct CapturableWindowOption: Identifiable, Equatable {
+    let id: UInt32
+    let appName: String
+    let title: String
+
+    var displayLabel: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed == appName {
+            return appName
+        }
+        let shortTitle = trimmed.count > 40 ? String(trimmed.prefix(40)) + "…" : trimmed
+        return "\(appName) — \(shortTitle)"
+    }
+}
+
 struct AppSettings: Codable, Equatable {
+    var appLanguage: AppLanguage = .system
     var appearance: AppAppearance = .system
     var glassFinish: GlassFinish = .liquid
     var dictationHotkey: DictationHotkeyPreset = .optionD
     var agentHotkey: AgentHotkeyPreset = .optionA
+    var slideCaptureHotkey: SlideHotkeyPreset = .optionS
+    var holdToTalkKey: HoldToTalkKeyPreset = .rightOption
+    var enableDoubleTapHandsFree: Bool = true
+    var slideCaptureMode: SlideCaptureMode = .fullScreen
+    var autoMinimizeOnMeetingRecord: Bool = true
     var provider: AIProvider = .onDevice
     var asrEngine: ASREngine = .auto
     var openThaiASRBaseURL: String = "http://127.0.0.1:18081"
     var openThaiASRLatency: OpenThaiLatencyProfile = .balanced560
+    var enableSpeakerDiarization: Bool = true
+    var diarizationExpectedSpeakers: Int = 0 // 0 = auto-detect
     var openThaiLLMBaseURL: String = "http://127.0.0.1:11434/v1"
     var openThaiLLMModel: String = "openthai2.0"
     var openThaiLLMAPIKey: String = ""
+    var slideOCREngine: SlideOCREngine = .auto
+    var openThaiOCRBaseURL: String = "http://127.0.0.1:11434/v1"
+    var openThaiOCRModel: String = "iapp/openthai2.0-ocr-markdown"
+    var openThaiOCRAPIKey: String = ""
     var claudeCLIPath: String = ""
     var claudeCLIModel: String = ""
     var codexCLIPath: String = ""
@@ -283,19 +487,29 @@ struct AppSettings: Codable, Equatable {
     var openAIAPIKey: String = ""
     var openAIModel: String = "gpt-4o-mini"
     var language: SpeechLanguage = .auto
-    var dictationStyle: DictationStyle = .natural
+    var dictationStyle: DictationStyle = .autoContext
+    var dictationPolishSpeed: DictationPolishSpeed = .fast
+    var enableContextAwareness: Bool = true
+    var enableVoiceCommandMode: Bool = true
     var autoPasteEnabled: Bool = true
+    var preserveClipboardOnAutoPaste: Bool = true
+    var enableSoundFeedback: Bool = true
+    var enableVoiceAutoSubmit: Bool = true
     var showFloatingHUD: Bool = true
     var webhookURL: String = ""
     var workspaceNotesPath: String = "~/Documents/WipaNotes"
     var defaultShortcutName: String = ""
 
     enum CodingKeys: String, CodingKey {
-        case appearance, glassFinish, dictationHotkey, agentHotkey, provider, asrEngine, openThaiASRBaseURL, openThaiASRLatency
+        case appLanguage, appearance, glassFinish, dictationHotkey, agentHotkey, slideCaptureHotkey, holdToTalkKey, enableDoubleTapHandsFree
+        case slideCaptureMode, autoMinimizeOnMeetingRecord
+        case provider, asrEngine, openThaiASRBaseURL, openThaiASRLatency
+        case enableSpeakerDiarization, diarizationExpectedSpeakers
         case openThaiLLMBaseURL, openThaiLLMModel, openThaiLLMAPIKey
+        case slideOCREngine, openThaiOCRBaseURL, openThaiOCRModel, openThaiOCRAPIKey
         case claudeCLIPath, claudeCLIModel, codexCLIPath, codexCLIModel
         case geminiAPIKey, geminiModel, openAIAPIKey, openAIModel
-        case language, dictationStyle, autoPasteEnabled, showFloatingHUD
+        case language, dictationStyle, dictationPolishSpeed, enableContextAwareness, enableVoiceCommandMode, autoPasteEnabled, preserveClipboardOnAutoPaste, enableSoundFeedback, enableVoiceAutoSubmit, showFloatingHUD
         case webhookURL, workspaceNotesPath, defaultShortcutName
     }
 
@@ -303,17 +517,29 @@ struct AppSettings: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        appLanguage = try c.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .system
         appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .system
         glassFinish = try c.decodeIfPresent(GlassFinish.self, forKey: .glassFinish) ?? .liquid
         dictationHotkey = try c.decodeIfPresent(DictationHotkeyPreset.self, forKey: .dictationHotkey) ?? .optionD
         agentHotkey = try c.decodeIfPresent(AgentHotkeyPreset.self, forKey: .agentHotkey) ?? .optionA
+        slideCaptureHotkey = try c.decodeIfPresent(SlideHotkeyPreset.self, forKey: .slideCaptureHotkey) ?? .optionS
+        holdToTalkKey = try c.decodeIfPresent(HoldToTalkKeyPreset.self, forKey: .holdToTalkKey) ?? .rightOption
+        enableDoubleTapHandsFree = try c.decodeIfPresent(Bool.self, forKey: .enableDoubleTapHandsFree) ?? true
+        slideCaptureMode = try c.decodeIfPresent(SlideCaptureMode.self, forKey: .slideCaptureMode) ?? .fullScreen
+        autoMinimizeOnMeetingRecord = try c.decodeIfPresent(Bool.self, forKey: .autoMinimizeOnMeetingRecord) ?? true
         provider = try c.decodeIfPresent(AIProvider.self, forKey: .provider) ?? .onDevice
         asrEngine = try c.decodeIfPresent(ASREngine.self, forKey: .asrEngine) ?? .auto
         openThaiASRBaseURL = try c.decodeIfPresent(String.self, forKey: .openThaiASRBaseURL) ?? "http://127.0.0.1:18081"
         openThaiASRLatency = try c.decodeIfPresent(OpenThaiLatencyProfile.self, forKey: .openThaiASRLatency) ?? .balanced560
+        enableSpeakerDiarization = try c.decodeIfPresent(Bool.self, forKey: .enableSpeakerDiarization) ?? true
+        diarizationExpectedSpeakers = try c.decodeIfPresent(Int.self, forKey: .diarizationExpectedSpeakers) ?? 0
         openThaiLLMBaseURL = try c.decodeIfPresent(String.self, forKey: .openThaiLLMBaseURL) ?? "http://127.0.0.1:11434/v1"
         openThaiLLMModel = try c.decodeIfPresent(String.self, forKey: .openThaiLLMModel) ?? "openthai2.0"
         openThaiLLMAPIKey = try c.decodeIfPresent(String.self, forKey: .openThaiLLMAPIKey) ?? ""
+        slideOCREngine = try c.decodeIfPresent(SlideOCREngine.self, forKey: .slideOCREngine) ?? .auto
+        openThaiOCRBaseURL = try c.decodeIfPresent(String.self, forKey: .openThaiOCRBaseURL) ?? "http://127.0.0.1:11434/v1"
+        openThaiOCRModel = try c.decodeIfPresent(String.self, forKey: .openThaiOCRModel) ?? "iapp/openthai2.0-ocr-markdown"
+        openThaiOCRAPIKey = try c.decodeIfPresent(String.self, forKey: .openThaiOCRAPIKey) ?? ""
         claudeCLIPath = try c.decodeIfPresent(String.self, forKey: .claudeCLIPath) ?? ""
         claudeCLIModel = try c.decodeIfPresent(String.self, forKey: .claudeCLIModel) ?? ""
         codexCLIPath = try c.decodeIfPresent(String.self, forKey: .codexCLIPath) ?? ""
@@ -323,8 +549,14 @@ struct AppSettings: Codable, Equatable {
         openAIAPIKey = try c.decodeIfPresent(String.self, forKey: .openAIAPIKey) ?? ""
         openAIModel = try c.decodeIfPresent(String.self, forKey: .openAIModel) ?? "gpt-4o-mini"
         language = try c.decodeIfPresent(SpeechLanguage.self, forKey: .language) ?? .auto
-        dictationStyle = try c.decodeIfPresent(DictationStyle.self, forKey: .dictationStyle) ?? .natural
+        dictationStyle = try c.decodeIfPresent(DictationStyle.self, forKey: .dictationStyle) ?? .autoContext
+        dictationPolishSpeed = try c.decodeIfPresent(DictationPolishSpeed.self, forKey: .dictationPolishSpeed) ?? .fast
+        enableContextAwareness = try c.decodeIfPresent(Bool.self, forKey: .enableContextAwareness) ?? true
+        enableVoiceCommandMode = try c.decodeIfPresent(Bool.self, forKey: .enableVoiceCommandMode) ?? true
         autoPasteEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoPasteEnabled) ?? true
+        preserveClipboardOnAutoPaste = try c.decodeIfPresent(Bool.self, forKey: .preserveClipboardOnAutoPaste) ?? true
+        enableSoundFeedback = try c.decodeIfPresent(Bool.self, forKey: .enableSoundFeedback) ?? true
+        enableVoiceAutoSubmit = try c.decodeIfPresent(Bool.self, forKey: .enableVoiceAutoSubmit) ?? true
         showFloatingHUD = try c.decodeIfPresent(Bool.self, forKey: .showFloatingHUD) ?? true
         webhookURL = try c.decodeIfPresent(String.self, forKey: .webhookURL) ?? ""
         workspaceNotesPath = try c.decodeIfPresent(String.self, forKey: .workspaceNotesPath) ?? "~/Documents/WipaNotes"
@@ -344,6 +576,57 @@ struct DictationEntry: Identifiable, Codable, Equatable {
     var durationSeconds: TimeInterval
     var pastedAutomatically: Bool
     var providerUsed: AIProvider
+    var targetAppName: String? = nil
+    var isVoiceCommandEdit: Bool = false
+    var polishLatencySeconds: TimeInterval? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, createdAt, rawText, polishedText, style, language, durationSeconds, pastedAutomatically, providerUsed, targetAppName, isVoiceCommandEdit, polishLatencySeconds
+    }
+
+    init(
+        id: UUID = UUID(),
+        createdAt: Date = Date(),
+        rawText: String,
+        polishedText: String,
+        style: DictationStyle,
+        language: SpeechLanguage,
+        durationSeconds: TimeInterval,
+        pastedAutomatically: Bool,
+        providerUsed: AIProvider,
+        targetAppName: String? = nil,
+        isVoiceCommandEdit: Bool = false,
+        polishLatencySeconds: TimeInterval? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.rawText = rawText
+        self.polishedText = polishedText
+        self.style = style
+        self.language = language
+        self.durationSeconds = durationSeconds
+        self.pastedAutomatically = pastedAutomatically
+        self.providerUsed = providerUsed
+        self.targetAppName = targetAppName
+        self.isVoiceCommandEdit = isVoiceCommandEdit
+        self.polishLatencySeconds = polishLatencySeconds
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        rawText = try c.decode(String.self, forKey: .rawText)
+        polishedText = try c.decode(String.self, forKey: .polishedText)
+        style = try c.decodeIfPresent(DictationStyle.self, forKey: .style) ?? .natural
+        language = try c.decodeIfPresent(SpeechLanguage.self, forKey: .language) ?? .auto
+        durationSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .durationSeconds) ?? 0
+        pastedAutomatically = try c.decodeIfPresent(Bool.self, forKey: .pastedAutomatically) ?? false
+        providerUsed = try c.decodeIfPresent(AIProvider.self, forKey: .providerUsed) ?? .onDevice
+        targetAppName = try c.decodeIfPresent(String.self, forKey: .targetAppName)
+        isVoiceCommandEdit = try c.decodeIfPresent(Bool.self, forKey: .isVoiceCommandEdit) ?? false
+        polishLatencySeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .polishLatencySeconds)
+    }
 }
 
 struct DictionaryEntry: Identifiable, Codable, Equatable {
@@ -354,25 +637,36 @@ struct DictionaryEntry: Identifiable, Codable, Equatable {
     var isEnabled: Bool = true
 }
 
+struct VoiceSnippet: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var triggerPhrase: String
+    var expansion: String
+    var note: String = ""
+    var isEnabled: Bool = true
+}
+
 // MARK: - Voice Notes & Meetings Models
 
 enum MeetingAudioSource: String, Codable, CaseIterable, Identifiable {
     case micAndSystem = "mic_and_system"
+    case systemOnly = "system_only"
     case micOnly = "mic_only"
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
-        case .micAndSystem: return "ไมค์ + เสียงระบบ (ไร้บอท)"
-        case .micOnly: return "ไมค์อย่างเดียว"
+        case .micAndSystem: return L10n.t("ไมค์ + เสียงในเครื่อง", "Mic + System Audio")
+        case .systemOnly: return L10n.t("เสียงในเครื่อง", "System Audio")
+        case .micOnly: return L10n.t("ไมค์อย่างเดียว", "Mic Only")
         }
     }
 
     var shortName: String {
         switch self {
-        case .micAndSystem: return "ไมค์ + เสียงระบบ"
-        case .micOnly: return "ไมค์"
+        case .micAndSystem: return L10n.t("ไมค์+ในเครื่อง", "Mic+System")
+        case .systemOnly: return L10n.t("เสียงในเครื่อง", "System")
+        case .micOnly: return L10n.t("ไมค์", "Mic")
         }
     }
 }
@@ -382,6 +676,38 @@ struct MeetingSlideSnapshot: Identifiable, Codable, Equatable {
     var timestamp: TimeInterval
     var imageFileName: String
     var caption: String = ""
+    var ocrText: String = ""
+    var ocrEngineUsed: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case id, timestamp, imageFileName, caption, ocrText, ocrEngineUsed
+    }
+
+    init(
+        id: UUID = UUID(),
+        timestamp: TimeInterval,
+        imageFileName: String,
+        caption: String = "",
+        ocrText: String = "",
+        ocrEngineUsed: String = ""
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.imageFileName = imageFileName
+        self.caption = caption
+        self.ocrText = ocrText
+        self.ocrEngineUsed = ocrEngineUsed
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        timestamp = try c.decode(TimeInterval.self, forKey: .timestamp)
+        imageFileName = try c.decode(String.self, forKey: .imageFileName)
+        caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
+        ocrText = try c.decodeIfPresent(String.self, forKey: .ocrText) ?? ""
+        ocrEngineUsed = try c.decodeIfPresent(String.self, forKey: .ocrEngineUsed) ?? ""
+    }
 }
 
 struct TranscriptSegment: Identifiable, Codable, Equatable {
@@ -517,14 +843,14 @@ enum AgentToolType: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .createTask: return "สร้างงานใน Wipa"
-        case .appleReminder: return "เพิ่มใน Apple Reminders"
-        case .calendarEvent: return "สร้างนัดหมาย Calendar"
-        case .draftEmail: return "ร่างอีเมล (Mail)"
-        case .saveNote: return "บันทึกไฟล์โน้ต Markdown"
-        case .runShortcut: return "รัน macOS Shortcut"
-        case .triggerWebhook: return "ส่ง Webhook (n8n / Make)"
-        case .answerOnly: return "ตอบคำถาม / แนะนำ"
+        case .createTask: return L10n.t("สร้างงานใน Wipa", "Create Wipa Task")
+        case .appleReminder: return L10n.t("เพิ่มใน Apple Reminders", "Add to Apple Reminders")
+        case .calendarEvent: return L10n.t("สร้างนัดหมาย Calendar", "Create Calendar Event")
+        case .draftEmail: return L10n.t("ร่างอีเมล (Mail)", "Draft Email (Mail)")
+        case .saveNote: return L10n.t("บันทึกไฟล์โน้ต Markdown", "Save Markdown Note")
+        case .runShortcut: return L10n.t("รัน macOS Shortcut", "Run macOS Shortcut")
+        case .triggerWebhook: return L10n.t("ส่ง Webhook (n8n / Make)", "Trigger Webhook")
+        case .answerOnly: return L10n.t("ตอบคำถาม / แนะนำ", "Answer / Advice")
         }
     }
 
@@ -551,9 +877,9 @@ enum TaskPriority: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .low: return "ต่ำ"
-        case .medium: return "ปกติ"
-        case .high: return "ด่วน"
+        case .low: return L10n.t("ต่ำ", "Low")
+        case .medium: return L10n.t("ปกติ", "Normal")
+        case .high: return L10n.t("ด่วน", "High")
         }
     }
 }
@@ -601,21 +927,21 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dictation: return "พิมพ์เสียง"
-        case .meetings: return "บันทึก & สรุป"
-        case .agent: return "ผู้ช่วยวิภา"
-        case .dictionary: return "คำศัพท์ของฉัน"
-        case .settings: return "ตั้งค่า"
+        case .dictation: return L10n.t("พิมพ์เสียง", "Quick Dictate")
+        case .meetings: return L10n.t("บันทึก & สรุป", "Voice Notes")
+        case .agent: return L10n.t("ผู้ช่วยวิภา", "Wipa Assistant")
+        case .dictionary: return L10n.t("คำศัพท์ & ข้อความ", "Dictionary")
+        case .settings: return L10n.t("ตั้งค่า", "Settings")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .dictation: return "Quick Dictate"
-        case .meetings: return "Voice Notes"
-        case .agent: return "Assistant"
-        case .dictionary: return "Vocabulary"
-        case .settings: return "Preferences"
+        case .dictation: return L10n.t("Quick Dictate", "Voice-to-Text")
+        case .meetings: return L10n.t("Voice Notes", "Meetings & Slides")
+        case .agent: return L10n.t("Assistant", "macOS Automation")
+        case .dictionary: return L10n.t("พจนานุกรม & Snippets", "Terms & Snippets")
+        case .settings: return L10n.t("Preferences", "AI & System")
         }
     }
 

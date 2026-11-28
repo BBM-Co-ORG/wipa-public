@@ -8,6 +8,7 @@ final class OpenThaiStreamingService: ObservableObject {
     @Published var isStreaming: Bool = false
     @Published var liveTranscript: String = ""
     @Published var serverReachable: Bool = false
+    @Published var diarizationReady: Bool = false
     @Published var llmReachable: Bool = false
     @Published var availableLLMModels: [String] = []
     @Published var statusNote: String = ""
@@ -57,6 +58,7 @@ final class OpenThaiStreamingService: ObservableObject {
         }
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let ready = json["ready"] as? Bool {
+            diarizationReady = (json["diarization_ready"] as? Bool) ?? false
             if !ready {
                 let err = (json["error"] as? String) ?? "กำลังโหลดโมเดล OpenThai ASR..."
                 WipaLogger.shared.warning("OpenThaiASR", "Health check not ready: \(err)")
@@ -258,6 +260,83 @@ final class OpenThaiStreamingService: ObservableObject {
             return text
         }
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    // MARK: - Voiceprint Speaker Diarization + Thai ASR (POST /v1/transcribe_diarized)
+
+    struct DiarizedResponse {
+        let segments: [TranscriptSegment]
+        let fullText: String
+        let speakerCount: Int
+        let diarized: Bool
+    }
+
+    func transcribeFileDiarized(
+        audioURL: URL,
+        baseURL: String,
+        numSpeakers: Int = 0,
+        speakerPrefix: String = "Speaker"
+    ) async throws -> DiarizedResponse {
+        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: trimmed + "/v1/transcribe_diarized") else {
+            throw NSError(domain: "Wipa.OpenThai", code: 6, userInfo: [NSLocalizedDescriptionKey: "URL ของ OpenThai Diarization ไม่ถูกต้อง"])
+        }
+
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 300
+
+        let audioData = try Data(contentsOf: audioURL)
+        var body = Data()
+
+        func addField(_ name: String, _ value: String) {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".data(using: .utf8)!)
+            body.append("\(value)\r\n".data(using: .utf8)!)
+        }
+
+        addField("num_speakers", "\(numSpeakers > 0 ? numSpeakers : -1)")
+        addField("threshold", "0.5")
+        addField("speaker_prefix", speakerPrefix)
+
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(audioURL.lastPathComponent)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: audio/mp4\r\n\r\n".data(using: .utf8)!)
+        body.append(audioData)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        request.httpBody = body
+
+        WipaLogger.shared.info("Diarization", "POST /v1/transcribe_diarized (file=\(audioURL.lastPathComponent), expectedSpeakers=\(numSpeakers))")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            let errText = String(data: data, encoding: .utf8) ?? "HTTP error"
+            throw NSError(domain: "Wipa.Diarization", code: 7, userInfo: [NSLocalizedDescriptionKey: "Speaker Diarization error: \(errText)"])
+        }
+
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw NSError(domain: "Wipa.Diarization", code: 8, userInfo: [NSLocalizedDescriptionKey: "ไม่สามารถอ่าน JSON จาก Speaker Diarization ได้"])
+        }
+
+        let rawSegs = obj["segments"] as? [[String: Any]] ?? []
+        let segments: [TranscriptSegment] = rawSegs.compactMap { item in
+            let text = (item["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            return TranscriptSegment(
+                speaker: item["speaker"] as? String ?? "Speaker 1",
+                timestamp: item["timestamp"] as? String ?? "00:00",
+                text: text,
+                isHighlighted: false
+            )
+        }
+
+        let fullText = (obj["text"] as? String) ?? segments.map { "[\($0.timestamp)] \($0.speaker): \($0.text)" }.joined(separator: "\n")
+        let count = obj["speaker_count"] as? Int ?? Set(segments.map(\.speaker)).count
+        let diarized = obj["diarized"] as? Bool ?? true
+
+        WipaLogger.shared.info("Diarization", "Completed: \(count) speakers, \(segments.count) segments")
+        return DiarizedResponse(segments: segments, fullText: fullText, speakerCount: count, diarized: diarized)
     }
 
     // MARK: - Local Sidecar Management (Optional 1-Click Start if installed)

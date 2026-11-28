@@ -10,10 +10,23 @@ final class WipaStore: ObservableObject {
         didSet {
             saveSettings()
             applyAppearance()
-            if oldValue.dictationHotkey != settings.dictationHotkey || oldValue.agentHotkey != settings.agentHotkey {
+            if oldValue.appLanguage != settings.appLanguage {
+                L10n.applyLanguage(settings.appLanguage)
+            }
+            if oldValue.dictationHotkey != settings.dictationHotkey
+                || oldValue.agentHotkey != settings.agentHotkey
+                || oldValue.slideCaptureHotkey != settings.slideCaptureHotkey {
                 HotkeyAndPasteService.shared.registerHotkeys(
                     dictationPreset: settings.dictationHotkey,
-                    agentPreset: settings.agentHotkey
+                    agentPreset: settings.agentHotkey,
+                    slidePreset: settings.slideCaptureHotkey
+                )
+            }
+            if oldValue.holdToTalkKey != settings.holdToTalkKey
+                || oldValue.enableDoubleTapHandsFree != settings.enableDoubleTapHandsFree {
+                HotkeyAndPasteService.shared.configureHoldToTalkMonitor(
+                    preset: settings.holdToTalkKey,
+                    doubleTapEnabled: settings.enableDoubleTapHandsFree
                 )
             }
         }
@@ -23,6 +36,9 @@ final class WipaStore: ObservableObject {
     }
     @Published var dictionary: [DictionaryEntry] = [] {
         didSet { saveDictionary() }
+    }
+    @Published var snippets: [VoiceSnippet] = [] {
+        didSet { saveSnippets() }
     }
     @Published var meetings: [MeetingRecording] = [] {
         didSet { saveMeetings() }
@@ -39,6 +55,7 @@ final class WipaStore: ObservableObject {
     @Published var hudMode: HUDMode = .idle
     @Published var hudLevel: Float = 0.0
     @Published var lastStatusBanner: String?
+    @Published var showQuickGuideSheet: Bool = false
 
     let baseDirectory: URL
     let audioDirectory: URL
@@ -67,6 +84,7 @@ final class WipaStore: ObservableObject {
 
         self.settings = AppSettings()
         loadAll()
+        L10n.applyLanguage(settings.appLanguage)
         isLoading = false
     }
 
@@ -110,6 +128,65 @@ final class WipaStore: ObservableObject {
         return "Personal dictionary / preferred spellings:\n" + lines.joined(separator: "\n")
     }
 
+    // MARK: - Voice Snippets Expansion (Supports {{date}}, {{time}}, {{weekday}}, {{iso_date}})
+
+    func exactSnippetMatch(for spokenText: String) -> VoiceSnippet? {
+        let normalized = normalizeSnippetTrigger(spokenText)
+        guard !normalized.isEmpty else { return nil }
+        return snippets.first { snippet in
+            snippet.isEnabled && normalizeSnippetTrigger(snippet.triggerPhrase) == normalized
+        }
+    }
+
+    func applySnippets(to text: String) -> String {
+        var result = text
+        let active = snippets.filter { $0.isEnabled && !$0.triggerPhrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        // Sort longer triggers first to avoid partial overlap
+        for snippet in active.sorted(by: { $0.triggerPhrase.count > $1.triggerPhrase.count }) {
+            let expanded = expandSnippetTemplate(snippet.expansion)
+            result = result.replacingOccurrences(
+                of: snippet.triggerPhrase,
+                with: expanded,
+                options: [.caseInsensitive]
+            )
+        }
+        return result
+    }
+
+    func expandSnippetTemplate(_ template: String, now: Date = Date()) -> String {
+        var out = template
+        let thaiDate = DateFormatter()
+        thaiDate.locale = Locale(identifier: "th_TH")
+        thaiDate.dateStyle = .medium
+        thaiDate.timeStyle = .none
+
+        let timeFmt = DateFormatter()
+        timeFmt.locale = Locale(identifier: "th_TH")
+        timeFmt.dateFormat = "HH:mm"
+
+        let weekdayFmt = DateFormatter()
+        weekdayFmt.locale = Locale(identifier: "th_TH")
+        weekdayFmt.dateFormat = "EEEE"
+
+        let isoFmt = DateFormatter()
+        isoFmt.dateFormat = "yyyy-MM-dd"
+
+        out = out.replacingOccurrences(of: "{{date}}", with: thaiDate.string(from: now))
+        out = out.replacingOccurrences(of: "{{time}}", with: timeFmt.string(from: now))
+        out = out.replacingOccurrences(of: "{{weekday}}", with: weekdayFmt.string(from: now))
+        out = out.replacingOccurrences(of: "{{iso_date}}", with: isoFmt.string(from: now))
+        return out
+    }
+
+    private func normalizeSnippetTrigger(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        return trimmed
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+            .lowercased()
+    }
+
     func addTaskFromActionItem(_ item: ActionItem, meetingTitle: String) {
         let newTask = AgentTask(
             title: item.title,
@@ -119,6 +196,40 @@ final class WipaStore: ObservableObject {
             source: "บันทึกเสียง: \(meetingTitle)"
         )
         tasks.insert(newTask, at: 0)
+    }
+
+    func renameSpeaker(in meetingID: UUID, from oldName: String, to newName: String) {
+        let trimmedNew = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedNew.isEmpty, trimmedNew != oldName,
+              let idx = meetings.firstIndex(where: { $0.id == meetingID }) else { return }
+
+        var meeting = meetings[idx]
+        for i in meeting.transcript.indices {
+            if meeting.transcript[i].speaker == oldName {
+                meeting.transcript[i].speaker = trimmedNew
+            }
+        }
+        if !meeting.transcript.isEmpty {
+            meeting.fullTranscriptText = meeting.transcript
+                .map { "[\($0.timestamp)] \($0.speaker): \($0.text)" }
+                .joined(separator: "\n")
+        } else {
+            meeting.fullTranscriptText = meeting.fullTranscriptText.replacingOccurrences(of: oldName, with: trimmedNew)
+        }
+
+        if var summary = meeting.summary {
+            summary.overview = summary.overview.replacingOccurrences(of: oldName, with: trimmedNew)
+            summary.keyPoints = summary.keyPoints.map { $0.replacingOccurrences(of: oldName, with: trimmedNew) }
+            summary.decisions = summary.decisions.map { $0.replacingOccurrences(of: oldName, with: trimmedNew) }
+            for i in summary.actionItems.indices {
+                summary.actionItems[i].owner = summary.actionItems[i].owner.replacingOccurrences(of: oldName, with: trimmedNew)
+                summary.actionItems[i].title = summary.actionItems[i].title.replacingOccurrences(of: oldName, with: trimmedNew)
+            }
+            meeting.summary = summary
+        }
+
+        meetings[idx] = meeting
+        WipaLogger.shared.info("Meeting", "Renamed speaker '\(oldName)' -> '\(trimmedNew)' in '\(meeting.title)'")
     }
 
     func deleteMeeting(_ meeting: MeetingRecording) {
@@ -142,6 +253,7 @@ final class WipaStore: ObservableObject {
         settings = load(AppSettings.self, from: "settings.json") ?? AppSettings()
         dictations = load([DictationEntry].self, from: "dictations.json") ?? []
         dictionary = load([DictionaryEntry].self, from: "dictionary.json") ?? defaultDictionary()
+        snippets = load([VoiceSnippet].self, from: "snippets.json") ?? defaultSnippets()
         meetings = load([MeetingRecording].self, from: "meetings.json") ?? []
         tasks = load([AgentTask].self, from: "tasks.json") ?? []
         agentLogs = load([AgentRunLog].self, from: "agent_logs.json") ?? []
@@ -153,6 +265,21 @@ final class WipaStore: ObservableObject {
             DictionaryEntry(spokenTerm: "วิภา", replacement: "Wipa", note: "ชื่อแอป (วิภา)"),
             DictionaryEntry(spokenTerm: "เอไอ", replacement: "AI", note: "คำย่อ"),
             DictionaryEntry(spokenTerm: "เอพีไอ", replacement: "API", note: "คำศัพท์เทคนิค")
+        ]
+    }
+
+    private func defaultSnippets() -> [VoiceSnippet] {
+        [
+            VoiceSnippet(
+                triggerPhrase: "ลงท้ายอีเมล",
+                expansion: "ขอแสดงความนับถือ\n[ชื่อของคุณ]\nวันที่ {{date}}",
+                note: "ตัวอย่างลงท้ายอีเมลพร้อมวันที่อัตโนมัติ"
+            ),
+            VoiceSnippet(
+                triggerPhrase: "วันที่วันนี้",
+                expansion: "{{weekday}} {{date}} เวลา {{time}} น.",
+                note: "แทรกวันเวลาปัจจุบันทันที"
+            )
         ]
     }
 
@@ -173,6 +300,7 @@ final class WipaStore: ObservableObject {
     private func saveSettings() { save(settings, to: "settings.json") }
     private func saveDictations() { save(dictations, to: "dictations.json") }
     private func saveDictionary() { save(dictionary, to: "dictionary.json") }
+    private func saveSnippets() { save(snippets, to: "snippets.json") }
     private func saveMeetings() { save(meetings, to: "meetings.json") }
     private func saveTasks() { save(tasks, to: "tasks.json") }
     private func saveAgentLogs() { save(agentLogs, to: "agent_logs.json") }
