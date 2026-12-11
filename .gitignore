@@ -14,6 +14,9 @@ DerivedData/
 .swiftpm/
 build/
 Package.resolved
+macos/.build/
+macos/.swiftpm/
+macos/Package.resolved
 
 # Python / Local OpenThai ASR Sidecar
 .venv/
@@ -35,3 +38,16 @@ __pycache__/
 .env
 .env.*
 secrets/
+
+# Android / Gradle / IntelliJ
+android/.gradle/
+android/.idea/
+android/local.properties
+android/**/build/
+android/captures/
+*.iml
+*.hprof
+*.keystore
+*.jks
+*.apk
+*.aab

@@ -4,11 +4,11 @@
 
 **Wipa (วิภา)** เป็นแอป Native macOS (Swift + SwiftUI) ที่ออกแบบในสไตล์ **Quiet Luminance & Liquid Glass** รวม 3 เวิร์กโฟลว์ด้านเสียงและผู้ช่วยอัจฉริยะไว้ในแอปเดียว รองรับภาษา **ไทย / English** เต็มรูปแบบทั้งหน้าจอแอปและเมนู macOS
 
-📖 **[อ่านคู่มือการใช้งานฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE.th.md)** · **[Read English User Guide](docs/USER_GUIDE.md)**
+📖 **[อ่านคู่มือการใช้งาน macOS ฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE_MACOS.th.md)** · **[Read macOS English User Guide](docs/USER_GUIDE_MACOS.md)**
 
 ---
 
-## ความสามารถหลัก (v0.3.1)
+## ความสามารถหลัก (v0.4.0-preview.1)
 
 ### 1. พิมพ์เสียงทันที (Quick Dictate — `⌥ ขวา` กดค้าง / `⌥D`)
 - **Hold-to-Talk & Hands-Free Lock:** กด `⌥ ขวา` (หรือ `Fn` / `⌘ ขวา` / `⌃ ขวา`) ค้างไว้แล้วพูด ปล่อยมือปุ๊บวางข้อความทันที หรือแตะ 2 ทีเพื่อล็อกโหมดแฮนด์ฟรี และกด `Esc` ยกเลิกได้ตลอดเวลา
@@ -36,10 +36,28 @@
 
 ---
 
-## การสร้างและเปิดใช้งาน (macOS 14+)
+## ดาวน์โหลดเวอร์ชัน Preview
+
+| แพลตฟอร์ม | สถานะ | ดาวน์โหลด |
+| :--- | :--- | :--- |
+| **macOS** (Apple Silicon, macOS 14+) | **เปิดให้ทดลองแล้ว (`v0.4.0-preview.1`)** | [GitHub Releases](https://github.com/BBM-Co-ORG/getWipa/releases) |
+| **Windows / Android / iOS** | อยู่ในแผนพัฒนา | เร็วๆ นี้ |
+
+### วิธีติดตั้งบน macOS
+1. ดาวน์โหลดไฟล์ `.dmg` หรือ `.zip` ล่าสุดได้ที่ **[GitHub Releases](https://github.com/BBM-Co-ORG/getWipa/releases)**
+2. เปิดไฟล์ `.dmg` แล้วลาก **Wipa.app** ไปวางในโฟลเดอร์ **Applications** (หรือแตกไฟล์ `Wipa-*.zip` แล้วย้ายไปที่ `/Applications`)
+3. เนื่องจากเวอร์ชัน Preview นี้ยังเป็น Ad-hoc Signed (ยังไม่ผ่าน Apple Notarization) ให้รันคำสั่งนี้ใน Terminal ครั้งแรกเพื่อปลดล็อก Gatekeeper ก่อนเปิดใช้งาน:
+   ```bash
+   xattr -cr /Applications/Wipa.app
+   open /Applications/Wipa.app
+   ```
+
+---
+
+## การสร้างและเปิดใช้งานจากซอร์สโค้ด (macOS 14+)
 
 ```bash
-./scripts/build-app.sh
+./scripts/build-macos.sh
 open build/Wipa.app
 ```
 
@@ -55,10 +73,36 @@ open build/Wipa.app
 ---
 
 ## เอกสารประกอบ
-- **[คู่มือการใช้งานฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE.th.md)**
-- **[Complete User Guide (English)](docs/USER_GUIDE.md)**
+- **[คู่มือการใช้งาน macOS ฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE_MACOS.th.md)**
+- **[Complete macOS User Guide (English)](docs/USER_GUIDE_MACOS.md)**
 - [Brand Identity & UI Design Guide (Quiet Luminance)](docs/BRAND_GUIDE.md)
 - [Platform Capability Matrix](docs/PLATFORM_MATRIX.md)
 - [Product Backlog](docs/BACKLOG.md)
 - [Versioning & Release Policy](docs/RELEASE_POLICY.md)
-- [Changelog](CHANGELOG.md)
+- [macOS Changelog](macos/CHANGELOG.md) · [Android Changelog](android/CHANGELOG.md)
+
+---
+
+## เบื้องหลังสถาปัตยกรรมและกิตติกรรมประกาศ (Built on Open Shoulders)
+
+Wipa เกิดจากความเชื่อว่า **เครื่องมือเสียงที่ดีไม่ควรบังคับให้เราเลือกระหว่างความเร็วแบบ Native, ความเข้าใจภาษาไทย-อังกฤษ หรือความเป็นส่วนตัว** เราจึงไม่ได้สร้างโมเดล AI ทุกตัวขึ้นเองตั้งแต่ศูนย์ แต่เลือกออกแบบ Wipa เป็น **แอป Native Swift ที่ไม่มีไลบรารี Swift ภายนอกเลย (0 external Swift packages)** เพื่อทำหน้าที่เป็นตัวประสานพลังของระบบนิเวศ Open-Source AI ของไทยและระดับโลกเข้าด้วยกัน โดยไฟล์โมเดลทั้งหมดจะถูกดาวน์โหลดแยกไว้นอกแอปที่ `~/Library/Application Support/Wipa/Models/`
+
+เราขอขอบคุณและให้เครดิตเจ้าของโครงการ ชุมชน และผู้พัฒนาทุกทีมที่ทำให้ Wipa เกิดขึ้นได้จริง:
+
+| ชั้นสถาปัตยกรรม | โครงการ / ผู้พัฒนา | บทบาทใน Wipa |
+| :--- | :--- | :--- |
+| **Native OS** | [Apple macOS Frameworks](https://developer.apple.com/documentation/) (`SwiftUI`, `ScreenCaptureKit`, `AVFoundation`, `Speech`, `Vision`) | ตัวแอป Swift ล้วน, อัดเสียงระบบไร้บอท, ถอดเสียงและ OCR ออฟไลน์บนเครื่อง |
+| **Thai Open AI** | [OpenThaiGPT / iApp](https://huggingface.co/iapp) · [ohmeet-com Sherpa-ONNX](https://huggingface.co/ohmeet-com/openthai2.0-asr-streaming-sherpa-onnx-560ms-int8) | ถอดเสียงไทย-อังกฤษแบบสด (`OpenThai 2.0 ASR Streaming`), `OpenThai OCR` และ `OpenThai 2.0 LLM` |
+| **Thai Slide OCR** | [Typhoon OCR โดย SCB 10X](https://opentyphoon.ai) (`scb10x/typhoon-ocr`) | อ่านข้อความและตารางบนสไลด์ไทย-อังกฤษอย่างแม่นยำ |
+| **Offline Speech & Voiceprint** | [k2-fsa / sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) · [pyannote.audio 3.0](https://github.com/pyannote/pyannote-audio) · [NVIDIA NeMo TitaNet](https://github.com/NVIDIA/NeMo) | เอ็นจิน ONNX ออฟไลน์, แยกช่วงผู้พูด และระบบจดจำลายเสียง (Voiceprint) ข้ามการประชุม |
+| **Local Sidecar & Runtimes** | [FastAPI](https://github.com/fastapi/fastapi) · [Uvicorn](https://github.com/encode/uvicorn) · [NumPy](https://numpy.org) · [Hugging Face Hub](https://github.com/huggingface/huggingface_hub) · [Ollama](https://ollama.com) · [llama.cpp](https://github.com/ggml-org/llama.cpp) · [vLLM](https://github.com/vllm-project/vllm) | เซิร์ฟเวอร์ ASR/Diarization ในเครื่อง และรันไทม์สำหรับโมเดลภาษา/OCR ออฟไลน์ |
+| **Optional BYO Cloud & CLI** | [Google Gemini API](https://ai.google.dev) · [OpenAI API & Codex CLI](https://openai.com) · [Anthropic Claude Code CLI](https://www.anthropic.com) | ทางเลือกเชื่อมต่อ API หรือ CLI ที่ผู้ใช้มีอยู่แล้ว (ไม่บังคับ และคีย์อยู่ในเครื่องคุณเท่านั้น) |
+
+> **หมายเหตุลิขสิทธิ์:** โค้ดของ Wipa เผยแพร่ภายใต้ [Apache-2.0](LICENSE) ส่วนโมเดล ไลบรารี และ API ของบุคคลที่สามทั้งหมดยังคงเป็นลิขสิทธิ์และอยู่ภายใต้เงื่อนไขของเจ้าของต้นทางแต่ละราย ดูรายการอ้างอิงฉบับเต็มใน [NOTICE](NOTICE)
+
+---
+
+## สัญญาอนุญาต (License)
+
+Copyright © 2026 **BBM Co., Ltd.**  
+เผยแพร่ภายใต้สัญญาอนุญาต **[Apache License 2.0](LICENSE)** ดูรายละเอียดเพิ่มเติมใน [NOTICE](NOTICE)

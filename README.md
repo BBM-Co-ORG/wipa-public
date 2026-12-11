@@ -4,11 +4,11 @@
 
 **Wipa** is a native macOS app (Swift + SwiftUI) crafted with a **Quiet Luminance & Liquid Glass** aesthetic that unifies three voice-driven workflows in one lightweight app — with native Thai-English intelligence, live **English / Thai** UI switching, and optional offline local AI models.
 
-📖 **[Read the Complete User Guide (English)](docs/USER_GUIDE.md)** · **[อ่านคู่มือภาษาไทย](docs/USER_GUIDE.th.md)**
+📖 **[Read the Complete macOS User Guide (English)](docs/USER_GUIDE_MACOS.md)** · **[อ่านคู่มือ macOS ภาษาไทย](docs/USER_GUIDE_MACOS.th.md)**
 
 ---
 
-## Key Capabilities (v0.3.1)
+## Key Capabilities (v0.4.0-preview.1)
 
 ### 1. Quick Dictate (`Right ⌥` Hold-to-Talk / `⌥D`)
 - **Hold-to-Talk & Hands-Free Lock:** Hold **Right `⌥`** (configurable to `Fn`, Right `⌘`, or Right `⌃`) to speak and release to polish & paste instantly — or double-tap to lock hands-free recording. Press `Esc` anytime to cancel.
@@ -36,10 +36,28 @@
 
 ---
 
-## Build & Run (macOS 14+)
+## Download Preview Releases
+
+| Platform | Status | Download |
+| :--- | :--- | :--- |
+| **macOS** (Apple Silicon, macOS 14+) | **Preview Available (`v0.4.0-preview.1`)** | [GitHub Releases](https://github.com/BBM-Co-ORG/getWipa/releases) |
+| **Windows / Android / iOS** | Planned | Coming soon |
+
+### Installing macOS Preview
+1. Download the latest `.dmg` or `.zip` from **[GitHub Releases](https://github.com/BBM-Co-ORG/getWipa/releases)**.
+2. Open the `.dmg` and drag **Wipa.app** into **Applications** (or unzip `Wipa-*.zip` and move `Wipa.app` to `/Applications`).
+3. Because this preview build is ad-hoc signed (not yet notarized by Apple), remove the quarantine flag once before launching:
+   ```bash
+   xattr -cr /Applications/Wipa.app
+   open /Applications/Wipa.app
+   ```
+
+---
+
+## Build & Run from Source (macOS 14+)
 
 ```bash
-./scripts/build-app.sh
+./scripts/build-macos.sh
 open build/Wipa.app
 ```
 
@@ -56,10 +74,36 @@ All external model weights are stored outside the repository and outside `Wipa.a
 ---
 
 ## Documentation
-- **[User Guide & Keyboard Shortcuts (English)](docs/USER_GUIDE.md)**
-- **[คู่มือการใช้งานฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE.th.md)**
+- **[macOS User Guide & Keyboard Shortcuts (English)](docs/USER_GUIDE_MACOS.md)**
+- **[คู่มือการใช้งาน macOS ฉบับสมบูรณ์ (ภาษาไทย)](docs/USER_GUIDE_MACOS.th.md)**
 - [Brand Identity & UI Design Guide](docs/BRAND_GUIDE.md)
 - [Platform Capability Matrix](docs/PLATFORM_MATRIX.md)
 - [Product Backlog](docs/BACKLOG.md)
 - [Versioning & Release Policy](docs/RELEASE_POLICY.md)
-- [Changelog](CHANGELOG.md)
+- [macOS Changelog](macos/CHANGELOG.md) · [Android Changelog](android/CHANGELOG.md)
+
+---
+
+## Built on Open Shoulders — Architecture Story & Credits
+
+Wipa was born from a simple belief: **great voice tools shouldn't force you to choose between native speed, Thai-English fluency, and privacy.** Rather than reinventing every AI model from scratch or locking users into a single cloud, Wipa is engineered as a **zero-dependency native Swift macOS app** that orchestrates the best of Thailand's and the world's open-source speech, OCR, and AI ecosystems — while keeping all downloaded model weights strictly external in `~/Library/Application Support/Wipa/Models/`.
+
+We proudly recognize and link back to the teams and communities whose work makes Wipa possible:
+
+| Layer | Project / Provider | Role in Wipa |
+| :--- | :--- | :--- |
+| **Native OS** | [Apple macOS Frameworks](https://developer.apple.com/documentation/) (`SwiftUI`, `ScreenCaptureKit`, `AVFoundation`, `Speech`, `Vision`) | Zero-dependency native Swift app, bot-free system audio capture, on-device Speech & Vision OCR fallback |
+| **Thai Open AI** | [OpenThaiGPT / iApp](https://huggingface.co/iapp) · [ohmeet-com Sherpa-ONNX Packaging](https://huggingface.co/ohmeet-com/openthai2.0-asr-streaming-sherpa-onnx-560ms-int8) | Real-time Thai-English streaming ASR (`OpenThai 2.0`), local `OpenThai OCR`, and `OpenThai 2.0` LLM |
+| **Thai Slide OCR** | [Typhoon OCR by SCB 10X](https://opentyphoon.ai) (`scb10x/typhoon-ocr`) | High-accuracy pluggable Vision OCR for Thai-English slides and tables |
+| **Offline Speech & Voiceprint** | [k2-fsa / sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) · [pyannote.audio 3.0](https://github.com/pyannote/pyannote-audio) · [NVIDIA NeMo TitaNet](https://github.com/NVIDIA/NeMo) | Fast CPU/ONNX speech streaming, speaker segmentation, and offline cross-meeting Voiceprint Profiles |
+| **Local Sidecar & Runtimes** | [FastAPI](https://github.com/fastapi/fastapi) · [Uvicorn](https://github.com/encode/uvicorn) · [NumPy](https://numpy.org) · [Hugging Face Hub](https://github.com/huggingface/huggingface_hub) · [Ollama](https://ollama.com) · [llama.cpp](https://github.com/ggml-org/llama.cpp) · [vLLM](https://github.com/vllm-project/vllm) | Isolated local WebSocket/HTTP ASR sidecar and OpenAI-compatible local LLM/OCR runtimes |
+| **Optional BYO Cloud & CLI** | [Google Gemini API](https://ai.google.dev) · [OpenAI API & Codex CLI](https://openai.com) · [Anthropic Claude Code CLI](https://www.anthropic.com) | User-configured cloud APIs and local developer CLIs (never required; keys stay on your Mac) |
+
+> **Attribution & License Note:** Wipa's own source code is licensed under [Apache-2.0](LICENSE). All third-party models, libraries, and APIs remain the property of their respective authors and are governed by their own licenses. See [NOTICE](NOTICE) for full attributions.
+
+---
+
+## License
+
+Copyright © 2026 **BBM Co., Ltd.**  
+Licensed under the **[Apache License 2.0](LICENSE)**. See [NOTICE](NOTICE) for attribution details.

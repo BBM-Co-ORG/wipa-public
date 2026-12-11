@@ -13,7 +13,7 @@
 
 ### กติกาเหล็กสำหรับ `wipa-public`
 1. **ห้าม `git push public main` ตรงๆ จากประวัติ Private:** เพื่อป้องกันไม่ให้ข้อความ commit ภายใน, พาธเครื่องส่วนตัว หรือไฟล์ทดลองในประวัติเก่าหลุดออกสู่สาธารณะ
-2. **ปล่อยเป็น Clean Squashed Snapshot ต่อ Release เท่านั้น:** 1 Release บน `wipa-public` = 1 Commit สะอาดๆ (เช่น `Release v0.2.0`) พร้อม Tag `v0.2.0` และ Release Notes จาก `CHANGELOG.md`
+2. **ปล่อยเป็น Clean Squashed Snapshot ต่อ Release แยกตามแพลตฟอร์ม:** 1 Release บน `wipa-public` = 1 Commit สะอาดๆ (เช่น `Release macos v0.3.1`, `Release android v0.1.0`) พร้อม Tag `<platform>-v<VERSION>` และ Release Notes จาก `<platform>/CHANGELOG.md`
 3. **แยกไฟล์ลับและไฟล์ใหญ่ไว้นอก Repo เสมอ:** โมเดล AI (`*.onnx`, `*.nemo`, `*.gguf`), API Keys, ไฟล์เสียง และไฟล์ใน `docs/internal/` (ถ้ามีในอนาคต) จะถูกตัดออกอัตโนมัติ
 
 ---
@@ -56,30 +56,33 @@
 
 ---
 
-## 4. แหล่งความจริงเดียวของเลขเวอร์ชัน (Single Source of Truth)
+## 4. แหล่งความจริงของเลขเวอร์ชันแยกตามแพลตฟอร์ม (Per-Platform Versioning)
 
-- เก็บเลขเวอร์ชันไว้ที่ไฟล์ **`VERSION`** ที่รากโปรเจกต์เพียงจุดเดียว (ปัจจุบันคือ `0.1.0`)
-- สคริปต์ [scripts/build-app.sh](../scripts/build-app.sh) จะอ่านไฟล์ `VERSION` ไปใส่ใน `CFBundleShortVersionString` และสร้าง `CFBundleVersion` (`YYYYMMDDNN`) ให้ `Wipa.app` โดยอัตโนมัติ
-- เวลา Bump Version ให้แก้แค่:
-  1. ไฟล์ `VERSION`
-  2. หัวข้อใหม่ใน `CHANGELOG.md`
-  3. Commit + สร้าง Git Tag `v<VERSION>`
+แต่ละแพลตฟอร์มขยับเวอร์ชันและปล่อย Release แยกจากกันอย่างอิสระ:
+- **macOS:** เก็บไว้ที่ `macos/VERSION` และ `macos/CHANGELOG.md` — สคริปต์ [scripts/build-macos.sh](../scripts/build-macos.sh) จะอ่าน `macos/VERSION` ไปใส่ใน `CFBundleShortVersionString` และสร้าง `CFBundleVersion` (`YYYYMMDDNN`) ให้ `Wipa.app` โดยอัตโนมัติ
+- **Android:** เก็บไว้ที่ `android/VERSION` และ `android/CHANGELOG.md` (และเชื่อมเข้า `versionName` / `versionCode` ใน Gradle)
+- **Git Tag Convention:** ใช้ `<platform>-v<VERSION>` (เช่น `macos-v0.3.1`, `android-v0.1.0`)
+- เวลา Bump Version ของแพลตฟอร์มใด ให้แก้แค่:
+  1. ไฟล์ `<platform>/VERSION`
+  2. หัวข้อใหม่ใน `<platform>/CHANGELOG.md`
+  3. Commit + สร้าง Git Tag `<platform>-v<VERSION>`
 
 ---
 
 ## 5. Checklist ก่อนปล่อย Release ขึ้น `wipa-public`
 
-- [ ] อัปเดตไฟล์ `VERSION` และ `CHANGELOG.md` ตรงกันแล้ว
-- [ ] คอมไพล์ `./scripts/build-app.sh release` ผ่านและตรวจ `plutil -lint` ผ่าน
+- [ ] อัปเดตไฟล์ `<platform>/VERSION` และ `<platform>/CHANGELOG.md` ตรงกันแล้ว
+- [ ] (macOS) คอมไพล์ `./scripts/build-macos.sh release` ผ่านและตรวจ `plutil -lint` ผ่าน
 - [ ] ไม่มี API Key, Token, พาธเครื่องส่วนตัวที่อ่อนไหว หรือไฟล์โมเดลขนาดใหญ่ใน Git Tree
 - [ ] ไม่มีชื่อเครื่องหมายการค้าบุคคลที่สามที่ไม่ได้รับอนุญาตใน UI/Prompt/Docs
 - [ ] รันสคริปต์ตรวจทานแบบ Dry-run ก่อนปล่อยจริง:
   ```bash
-  ./scripts/prepare-public-release.sh --dry-run
+  ./scripts/prepare-public-release.sh macos --dry-run
+  # หรือ ./scripts/prepare-public-release.sh android --dry-run
   ```
 - [ ] เมื่อตรวจสอบรายการไฟล์สะอาด 100% แล้ว จึงรันปล่อยจริงพร้อม Tag:
   ```bash
-  ./scripts/prepare-public-release.sh --push
+  ./scripts/prepare-public-release.sh macos --push
   ```
 
 ---
